@@ -66,14 +66,17 @@ const VIDEOS_ITEMS: NavItem[] = [
 
 // Visible to SuperAdmin and Admin only — kept separate from GENERAL_ITEMS so
 // they can be rendered as their own group, below a divider.
+// To limit an item to SuperAdmin only, add: roles: ["SuperAdmin"]
 const RESTRICTED_ITEMS: NavItem[] = [
   { label: "Admins", href: "/dashboard/admins", icon: ShieldIcon },
+  { label: "Recorder Admins", href: "/dashboard/recorder-admins", icon: RecorderAdminIcon },
   { label: "Annotators", href: "/dashboard/annotators", icon: EditIcon },
   { label: "Users", href: "/dashboard/users", icon: UsersIcon },
   { label: "Researchers", href: "/dashboard/researchers", icon: ResearcherIcon },
   { label: "Requests", href: "/dashboard/requests", icon: RequestsIcon },
   { label: "Job Requests", href: "/dashboard/job-requests", icon: JobRequestsIcon },
   { label: "Roles and Permissions", href: "/dashboard/roles-permissions", icon: KeyIcon },
+  { label: "Change Role", href: "/dashboard/change-role", icon: ChangeRoleIcon },
   { label: "Signer", href: "/dashboard/signer", icon: SignerIcon },
 ];
 
@@ -99,6 +102,7 @@ export default function Sidebar({ role }: { role: string }) {
     !(item.hiddenForRoles && item.hiddenForRoles.includes(role));
   const generalItems = GENERAL_ITEMS.filter(isVisible);
   const annotationItems = ANNOTATION_ITEMS.filter(isVisible);
+  const restrictedItems = RESTRICTED_ITEMS.filter(isVisible);
 
   return (
     <nav className={styles.sidebar} aria-label="Dashboard navigation">
@@ -137,11 +141,11 @@ export default function Sidebar({ role }: { role: string }) {
         </>
       )}
 
-      {canSeeRestricted && (
+      {canSeeRestricted && restrictedItems.length > 0 && (
         <>
           <div className={styles.divider} role="separator" />
           <p className={styles.groupLabel}>SuperAdmin Sections</p>
-          <NavList items={RESTRICTED_ITEMS} pathname={pathname} />
+          <NavList items={restrictedItems} pathname={pathname} />
         </>
       )}
     </nav>
@@ -252,6 +256,17 @@ function ShieldIcon({ className }: IconProps) {
   );
 }
 
+// Video camera with a small shield — recorder admin accounts
+function RecorderAdminIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" className={className} aria-hidden="true">
+      <path d="M11.5 8.2V6.3a1.8 1.8 0 0 0-1.8-1.8H4.3a1.8 1.8 0 0 0-1.8 1.8v6.4a1.8 1.8 0 0 0 1.8 1.8h3.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M11.5 7.6l1.7-1.2c.5-.3 1.1 0 1.1.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M14.5 9l3 1.1v2.6c0 2-1.3 3.4-3 4.1-1.7-.7-3-2.1-3-4.1v-2.6l3-1.1z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function EditIcon({ className }: IconProps) {
   return (
     <svg viewBox="0 0 20 20" width="18" height="18" fill="none" className={className} aria-hidden="true">
@@ -318,6 +333,16 @@ function KeyIcon({ className }: IconProps) {
     <svg viewBox="0 0 20 20" width="18" height="18" fill="none" className={className} aria-hidden="true">
       <circle cx="6.5" cy="13.5" r="3" stroke="currentColor" strokeWidth="1.6" />
       <path d="M8.6 11.4L15 5m0 0v3m0-3h-3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// Two opposing arrows — change a user's role
+function ChangeRoleIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" className={className} aria-hidden="true">
+      <path d="M3 7h13M13 4l3 3-3 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M17 13H4M7 10l-3 3 3 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

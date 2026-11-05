@@ -1,0 +1,496 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: clamp(12px, 2.5vw, 32px);
+  box-sizing: border-box;
+}
+
+.pageHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.welcomeText {
+  margin: 0 0 4px;
+  font-size: clamp(1.2rem, 1rem + 0.8vw, 1.5rem);
+  font-weight: 600;
+  color: var(--text, #f5f5f5);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-muted, #9a9a9a);
+}
+
+.primaryBtn {
+  background: var(--accent, #2dd4bf);
+  color: var(--accent-contrast, #06231f);
+  border: none;
+  border-radius: var(--radius, 8px);
+  padding: 10px 16px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.primaryBtn:hover {
+  opacity: 0.9;
+}
+
+.primaryBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ghostBtn {
+  background: transparent;
+  color: var(--text, #f5f5f5);
+  border: 1px solid var(--border, #333333);
+  border-radius: var(--radius, 8px);
+  padding: 8px 14px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  white-space: nowrap;
+}
+
+.ghostBtn:hover {
+  background: color-mix(in srgb, var(--accent, #2dd4bf) 15%, var(--surface, #1a1a1a));
+}
+
+.ghostBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.iconBtn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted, #9a9a9a);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.iconBtn:hover {
+  color: var(--text, #f5f5f5);
+}
+
+.iconBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Card / panel */
+
+.card {
+  background: var(--surface, #171717);
+  border: 1px solid var(--border, #333333);
+  border-radius: 12px;
+  padding: clamp(12px, 1.8vw, 20px);
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+/* Filters grow to fill the row; the search box takes whatever is left. */
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.searchInput,
+.filterSelect {
+  background: var(--surface, #171717);
+  border: 1px solid var(--border, #333333);
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 0.85rem;
+  color: var(--text, #f5f5f5);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.searchInput {
+  flex: 1 1 240px;
+  min-width: 0;
+  max-width: 460px;
+}
+
+.filterSelect {
+  flex: 0 1 auto;
+  min-width: 130px;
+}
+
+.searchInput:focus-visible,
+.filterSelect:focus-visible {
+  outline: 2px solid var(--accent, #2dd4bf);
+  outline-offset: 1px;
+}
+
+.countText {
+  font-size: 0.8rem;
+  color: var(--text-muted, #9a9a9a);
+  white-space: nowrap;
+}
+
+.emptyState {
+  padding: 40px 8px;
+  text-align: center;
+  color: var(--text-muted, #9a9a9a);
+  font-size: 0.9rem;
+}
+
+.errorText {
+  color: var(--danger, #f87171);
+  font-size: 0.8rem;
+}
+
+.successText {
+  margin: 0 0 12px;
+  color: var(--accent, #2dd4bf);
+  font-size: 0.85rem;
+}
+
+/* Table */
+
+.tableWrapper {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  transition: opacity 0.15s ease;
+}
+
+/* Dims the rows while a new page / search result is loading. */
+.tableLoading {
+  opacity: 0.55;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.table th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--text-muted, #9a9a9a);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border, #333333);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--border, #333333);
+  color: var(--text, #f5f5f5);
+  vertical-align: middle;
+}
+
+.table tr:last-child td {
+  border-bottom: none;
+}
+
+.mutedCell {
+  color: var(--text-muted, #9a9a9a);
+}
+
+/* Keep dates and short values on one line; let long emails wrap/ellipsize. */
+.nowrapCell {
+  white-space: nowrap;
+}
+
+.emailCell {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Status */
+
+.statusDot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.statusDot::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.statusActive {
+  color: var(--accent, #2dd4bf);
+}
+
+.statusInactive {
+  color: var(--danger, #f87171);
+}
+
+.actionCell {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Role dropdown inside a row */
+
+.roleSelect {
+  background: var(--surface, #171717);
+  border: 1px solid var(--border, #333333);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 0.85rem;
+  color: var(--text, #f5f5f5);
+  width: 100%;
+  min-width: 130px;
+  max-width: 190px;
+  cursor: pointer;
+}
+
+.roleSelect:focus-visible {
+  outline: 2px solid var(--accent, #2dd4bf);
+  outline-offset: 1px;
+}
+
+.roleSelect:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.lockedRole {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted, #9a9a9a);
+  white-space: nowrap;
+}
+
+.lockedBadge {
+  font-size: 0.7rem;
+  padding: 2px 8px;
+  border: 1px solid var(--border, #333333);
+  border-radius: 999px;
+}
+
+/* Pagination */
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.paginationButtons {
+  display: flex;
+  gap: 8px;
+}
+
+/* Modal */
+
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 50;
+}
+
+.modal {
+  background: var(--surface, #171717);
+  border: 1px solid var(--border, #333333);
+  border-radius: 14px;
+  padding: 24px;
+  width: 100%;
+  max-width: 420px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  box-sizing: border-box;
+}
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.modalTitle {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text, #f5f5f5);
+}
+
+.modalNote {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-muted, #9a9a9a);
+}
+
+.modalActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+/* ---------- Responsive ---------- */
+
+/* Medium screens: drop the least important column (Updated). */
+@media (max-width: 1100px) {
+  .colUpdated {
+    display: none;
+  }
+}
+
+/* Tablets: also drop Created. */
+@media (max-width: 860px) {
+  .colCreated {
+    display: none;
+  }
+
+  .emailCell {
+    max-width: 200px;
+  }
+}
+
+/* Phones: each user becomes a stacked card instead of a table row. */
+@media (max-width: 640px) {
+  .filters {
+    flex-basis: 100%;
+  }
+
+  .searchInput {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .filterSelect {
+    flex: 1 1 130px;
+  }
+
+  .countText {
+    width: 100%;
+  }
+
+  .tableWrapper {
+    overflow-x: visible;
+  }
+
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .table thead {
+    display: none;
+  }
+
+  .table tr {
+    border: 1px solid var(--border, #333333);
+    border-radius: 10px;
+    padding: 6px 12px;
+    margin-bottom: 12px;
+  }
+
+  .table tr:last-child td,
+  .table td {
+    border-bottom: none;
+  }
+
+  .table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    text-align: right;
+  }
+
+  .table td::before {
+    content: attr(data-label);
+    flex: none;
+    font-size: 0.7rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-muted, #9a9a9a);
+    text-align: left;
+  }
+
+  .table td.actionCell {
+    justify-content: flex-end;
+    padding-top: 10px;
+    border-top: 1px solid var(--border, #333333);
+    margin-top: 4px;
+  }
+
+  .table td.actionCell::before {
+    content: none;
+  }
+
+  .emailCell {
+    max-width: none;
+    white-space: normal;
+    word-break: break-all;
+  }
+
+  .roleSelect {
+    max-width: 200px;
+  }
+
+  /* Show all fields again inside the cards. */
+  .colCreated,
+  .colUpdated {
+    display: flex;
+  }
+
+  .pagination {
+    justify-content: space-between;
+  }
+}

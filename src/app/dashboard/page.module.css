@@ -1,6 +1,5 @@
 .content {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  max-width: 1080px;
+  width: 100%;
+  max-width: none;
+  margin: 0;
 }

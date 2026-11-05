@@ -1,16 +1,48 @@
+/* Location: next to DashboardInsights.tsx
+   The wrapper fills whatever width its parent gives it. On wide screens the
+   results area becomes a grid: stat cards across the top, "Jobs by status"
+   and "Jobs" side by side, and the signer table full width underneath. */
+
 .wrapper {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
 }
 
 /* Holds everything below the filter bar so it can be dimmed while a new
-   date range is loading. */
+   date range is loading.
+
+   Layout, in DOM order:
+     1. .statGrid          (full width)
+     2. Jobs by status     (narrow column)
+     3. Jobs               (wide column)
+     4. Signer activity    (full width, always the last child)  */
 .results {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
+  align-items: start;
   transition: opacity 0.15s ease;
+}
+
+@media (min-width: 1400px) {
+  .results {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+
+  .results > .statGrid,
+  .results > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 2200px) {
+  .results {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  }
 }
 
 .refreshing {
@@ -19,6 +51,7 @@
 }
 
 .card {
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -210,11 +243,12 @@
 
 .statGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 1rem;
 }
 
 .statCard {
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -317,8 +351,9 @@
   border-bottom: none;
 }
 
+/* Long filenames get more room than before (was 220px) before truncating. */
 .filenameCell {
-  max-width: 220px;
+  max-width: 420px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

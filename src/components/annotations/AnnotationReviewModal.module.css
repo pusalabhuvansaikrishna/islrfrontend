@@ -1,16 +1,20 @@
 /* Location: src/components/annotations/AnnotationReviewModal.module.css
-   Styles for the review workspace (same look as the Videos page modal). */
+   Styles for the review workspace (same look as the Videos page modal).
+
+   Responsive sizing: the modal grows with the viewport instead of stopping at
+   a fixed width. --gutter is the space kept free around it. */
 
 /* ---------- Overlay and shell ---------- */
 
 .overlay {
+  --gutter: clamp(12px, 2vw, 32px);
   position: fixed;
   inset: 0;
   z-index: 1000;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: var(--gutter);
   background: rgba(0, 0, 0, 0.65);
 }
 
@@ -18,8 +22,9 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 1200px;
-  max-height: calc(100vh - 48px);
+  max-width: min(1800px, 100%);
+  max-height: calc(100vh - 2 * var(--gutter));
+  max-height: calc(100dvh - 2 * var(--gutter));
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -27,7 +32,8 @@
   overflow: hidden;
 }
 
-/* Small version shown while the video loads, or if it can't be loaded. */
+/* Small version shown while the video loads, or if it can't be loaded.
+   Declared after .modal so its smaller max-width wins. */
 .modalShell {
   max-width: 520px;
 }
@@ -55,7 +61,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 16px 20px;
+  padding: 16px clamp(16px, 1.6vw, 28px);
   border-bottom: 1px solid var(--border);
 }
 
@@ -64,7 +70,7 @@
 }
 
 .sentence {
-  font-size: 15px;
+  font-size: clamp(15px, 0.9vw + 6px, 18px);
   font-weight: 600;
   line-height: 1.4;
 }
@@ -164,12 +170,21 @@
 
 /* ---------- Body: player on the left, panel on the right ---------- */
 
+/* The player column takes 2 parts and the panel 1 part, so the video gets
+   most of the extra room on wide screens. The panel never gets narrower
+   than 320px or wider than 560px. */
 .modalBody {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
-  gap: 20px;
-  padding: 18px 20px;
+  grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
+  gap: clamp(16px, 1.6vw, 28px);
+  padding: 18px clamp(16px, 1.6vw, 28px);
   overflow-y: auto;
+}
+
+@media (min-width: 1700px) {
+  .modalBody {
+    grid-template-columns: minmax(0, 1fr) minmax(380px, 560px);
+  }
 }
 
 @media (max-width: 900px) {
@@ -193,6 +208,7 @@
 
 .angleTabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -253,18 +269,24 @@
   color: var(--accent-contrast);
 }
 
+/* Single-angle player. Fills the column width, but its height is capped to the
+   screen so a very wide monitor doesn't push the controls below the fold. The
+   black background letterboxes the video when the cap kicks in. */
 .video {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
+  max-height: 68vh;
+  max-height: 68dvh;
   background: #000;
   border-radius: 6px;
 }
 
-/* "All angles" view: every camera of the take side by side. */
+/* "All angles" view: every camera of the take side by side. Uses as many
+   columns as fit (2 on a laptop, 3 or more on a wide screen). */
 .angleGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 8px;
 }
 
@@ -284,6 +306,8 @@
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
+  max-height: 42vh;
+  max-height: 42dvh;
   object-fit: contain;
   background: #000;
 }
@@ -362,17 +386,12 @@
 
 /* ---------- Detail cards (under the video) ---------- */
 
+/* As many cards per row as fit: 2 on a laptop, 4 on a wide screen. */
 .cards {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
   gap: 12px;
   margin-top: 16px;
-}
-
-@media (max-width: 600px) {
-  .cards {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .card {
@@ -624,15 +643,17 @@
   color: var(--text-muted);
 }
 
-/* Notes and translations share the list look; the list scrolls so a long
-   history can't stretch the panel. */
+/* Notes and translations share the list look. The list scrolls so a long
+   history can't stretch the panel; its height follows the screen height, so
+   tall monitors show more of the history at once. */
 .list {
   display: flex;
   flex-direction: column;
   margin: 0;
   padding: 0;
   list-style: none;
-  max-height: 280px;
+  max-height: clamp(220px, 38vh, 560px);
+  max-height: clamp(220px, 38dvh, 560px);
   overflow-y: auto;
 }
 
