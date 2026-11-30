@@ -9,8 +9,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
   padding: 24px clamp(20px, 4vw, 48px);
   border-bottom: 1px solid var(--border);
+}
+
+.headerActions {
+  /* Fills the rest of the row (or its own row when the header wraps on
+     narrow screens) and keeps the buttons right-aligned. */
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .brandGroup {

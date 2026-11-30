@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import styles from "./page.module.css";
 import ThemeToggle from "@/components/ThemeToggle";
+import AgentDownloadButtons from "@/components/AgentDownloadButtons";
 import RequestAccountModal from "@/components/RequestAccountModal";
 import { BASE_URL } from "@/config/api";
 
@@ -65,7 +66,10 @@ export default function LoginPage() {
           <h1 className={styles.portalTitle}>ISLR DATA CAPTURE</h1>
         </div>
 
-        <ThemeToggle />
+        <div className={styles.headerActions}>
+          <AgentDownloadButtons />
+          <ThemeToggle />
+        </div>
       </header>
 
       <main className={styles.main}>
