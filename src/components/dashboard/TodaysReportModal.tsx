@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "./TodaysReportModal.module.css";
 import EmailReportForm from "./EmailReportForm";
 import { fetchJobProgress, type JobProgress } from "@/lib/api/jobProgress";
+import { BASE_URL } from "@/config/api";
 
 const STATUS_LABEL: Record<string, string> = {
   PENDING: "Pending",
@@ -34,6 +35,9 @@ export default function TodaysReportModal({ onClose }: { onClose: () => void }) 
   const [showAll, setShowAll] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [showEmail, setShowEmail] = useState(false);
+  // Sending needs the EmailReports permission (the backend enforces it too);
+  // hide the button for everyone else instead of letting them hit a 403.
+  const [canEmail, setCanEmail] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   // Load (and reload) the report.
@@ -58,6 +62,23 @@ export default function TodaysReportModal({ onClose }: { onClose: () => void }) 
       cancelled = true;
     };
   }, [day, reloadKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${BASE_URL}/me`, { credentials: "include" });
+        if (!res.ok) return;
+        const me: { permissions?: string[] } = await res.json();
+        if (!cancelled) setCanEmail((me.permissions ?? []).includes("EmailReports"));
+      } catch {
+        /* button simply stays hidden */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Escape closes, page behind doesn't scroll, focus lands on Close.
   useEffect(() => {
@@ -112,14 +133,16 @@ export default function TodaysReportModal({ onClose }: { onClose: () => void }) 
             <p className={styles.subtitle}>{prettyDay}</p>
           </div>
           <div className={styles.headerActions}>
-            <button
-              type="button"
-              className={styles.ghostButton}
-              onClick={() => setShowEmail((v) => !v)}
-              aria-expanded={showEmail}
-            >
-              Email report
-            </button>
+            {canEmail && (
+              <button
+                type="button"
+                className={styles.ghostButton}
+                onClick={() => setShowEmail((v) => !v)}
+                aria-expanded={showEmail}
+              >
+                Email report
+              </button>
+            )}
             <button
               type="button"
               className={styles.ghostButton}
@@ -140,7 +163,7 @@ export default function TodaysReportModal({ onClose }: { onClose: () => void }) 
           </div>
         </header>
 
-        {showEmail && (
+        {canEmail && showEmail && (
           <EmailReportForm
             startDate={day}
             endDate={day}

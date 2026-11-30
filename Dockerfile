@@ -12,6 +12,16 @@ FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+# NEXT_PUBLIC_* values are baked into the JS bundle at BUILD time, so they
+# must be passed as build args (setting them on the running container has
+# no effect). Example:
+#   docker build --build-arg NEXT_PUBLIC_API_BASE_URL=https://drishti.iiit.ac.in/api .
+ARG NEXT_PUBLIC_API_BASE_URL
+ARG NEXT_PUBLIC_GOPRO_AGENT_URL=http://localhost:8787
+# Fail loudly instead of silently shipping an image that calls localhost:8000.
+RUN test -n "$NEXT_PUBLIC_API_BASE_URL" || (echo "ERROR: build arg NEXT_PUBLIC_API_BASE_URL is required (e.g. https://drishti.iiit.ac.in/api)" && exit 1)
+ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
+ENV NEXT_PUBLIC_GOPRO_AGENT_URL=$NEXT_PUBLIC_GOPRO_AGENT_URL
 # Set to "1" to disable Next.js telemetry during build
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
