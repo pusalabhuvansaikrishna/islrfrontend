@@ -1,3 +1,9 @@
+/* Anchors the download note below the pill without moving the header. */
+.wrap {
+  position: relative;
+  display: inline-block;
+}
+
 /* Same pill look as ThemeToggle, so the two sit together in the header. */
 .group {
   display: inline-flex;
@@ -57,6 +63,45 @@
 
 .icon {
   flex-shrink: 0;
+}
+
+.notice {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: min(360px, calc(100vw - 24px));
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+
+.notice code {
+  font-size: 11px;
+  word-break: break-all;
+}
+
+.close {
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.close:hover {
+  color: var(--text);
 }
 
 /* Narrow screens: icons only (the links keep their aria-label). */

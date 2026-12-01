@@ -17,12 +17,17 @@ import { BASE_URL } from "@/config/api";
  * what gets downloaded. If the metadata request fails (backend unreachable,
  * GitHub outage), the buttons fall back to "latest stable" download links and
  * the login page shows no error.
+ *
+ * A click only downloads the installer (GitHub serves it as an attachment;
+ * browsers never run it by themselves). A short note then tells the user
+ * where the file went and how to install it whenever they're ready.
  */
 
 const AGENT_ID = "gopro-agent";
 const AGENT_NAME = "GoPro Agent";
 const ARCH = "x64";
 const METADATA_TIMEOUT_MS = 8000;
+const NOTICE_MS = 20000;
 
 type OsKey = "windows" | "linux";
 
@@ -52,6 +57,30 @@ const PLATFORMS: { os: OsKey; label: string; Icon: () => React.JSX.Element }[] =
   { os: "linux", label: "Linux", Icon: LinuxIcon },
 ];
 
+interface Notice {
+  os: OsKey;
+  file: string | null; // null when metadata was unavailable (fallback link)
+}
+
+function noticeText({ os, file }: Notice): React.ReactNode {
+  const name = file ? <strong>{file}</strong> : "the installer";
+  if (os === "windows") {
+    return (
+      <>
+        Downloading {name} to your Downloads folder. Double-click it whenever you&apos;re ready to install. If Windows
+        says &ldquo;Windows protected your PC&rdquo;, click <strong>More info</strong> &rsaquo;{" "}
+        <strong>Run anyway</strong>.
+      </>
+    );
+  }
+  return (
+    <>
+      Downloading {name} to your Downloads folder. Install it whenever you&apos;re ready with{" "}
+      <code>sudo apt install ./{file ?? "goproagent_*.deb"}</code> from that folder.
+    </>
+  );
+}
+
 function fallbackHref(os: OsKey): string {
   const query = new URLSearchParams({ platform: os, arch: ARCH });
   return `${BASE_URL}/agents/${AGENT_ID}/download?${query}`;
@@ -66,6 +95,13 @@ function describePackage(pkg: AgentPackage): string {
 
 export default function AgentDownloadButtons() {
   const [status, setStatus] = useState<Status>({ state: "loading" });
+  const [notice, setNotice] = useState<Notice | null>(null);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), NOTICE_MS);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   useEffect(() => {
     let unmounted = false;
@@ -105,51 +141,69 @@ export default function AgentDownloadButtons() {
   const version = status.state === "ready" ? status.info.latest?.version : undefined;
 
   return (
-    <div className={styles.group} role="group" aria-label={`Download ${AGENT_NAME}`}>
-      <span className={styles.caption}>
-        Agent{version && <span className={styles.version}> v{version}</span>}
-      </span>
+    <div className={styles.wrap}>
+      <div className={styles.group} role="group" aria-label={`Download ${AGENT_NAME}`}>
+        <span className={styles.caption}>Agent{version && <span className={styles.version}> v{version}</span>}</span>
 
-      {PLATFORMS.map(({ os, label, Icon }) => {
-        const ariaLabel = `Download ${AGENT_NAME} for ${label}`;
-        let href: string | null = fallbackHref(os);
-        let title = `Download the latest ${AGENT_NAME} for ${label}`;
+        {PLATFORMS.map(({ os, label, Icon }) => {
+          const ariaLabel = `Download ${AGENT_NAME} for ${label}`;
+          let href: string | null = fallbackHref(os);
+          let title = `Download the latest ${AGENT_NAME} for ${label}`;
+          let file: string | null = null;
 
-        if (status.state === "unavailable") {
-          href = null;
-        } else if (status.state === "ready") {
-          const pkg = status.info.latest?.platforms.find((p) => p.os === os && p.arch === ARCH);
-          if (pkg) {
-            href = `${BASE_URL}${pkg.download_path}`;
-            title = `${AGENT_NAME} ${status.info.latest!.version} for ${label} (${describePackage(pkg)})`;
-          } else {
+          if (status.state === "unavailable") {
             href = null;
+          } else if (status.state === "ready") {
+            const pkg = status.info.latest?.platforms.find((p) => p.os === os && p.arch === ARCH);
+            if (pkg) {
+              href = `${BASE_URL}${pkg.download_path}`;
+              file = pkg.package;
+              title = `${AGENT_NAME} ${status.info.latest!.version} for ${label} (${describePackage(pkg)})`;
+            } else {
+              href = null;
+            }
           }
-        }
 
-        if (href === null) {
+          if (href === null) {
+            return (
+              <span
+                key={os}
+                className={`${styles.option} ${styles.disabled}`}
+                role="link"
+                aria-disabled="true"
+                aria-label={`${ariaLabel} (not available yet)`}
+                title="Not available yet"
+              >
+                <Icon />
+                <span className={styles.label}>{label}</span>
+              </span>
+            );
+          }
+
           return (
-            <span
+            <a
               key={os}
-              className={`${styles.option} ${styles.disabled}`}
-              role="link"
-              aria-disabled="true"
-              aria-label={`${ariaLabel} (not available yet)`}
-              title="Not available yet"
+              className={styles.option}
+              href={href}
+              aria-label={ariaLabel}
+              title={title}
+              rel="nofollow"
+              onClick={() => setNotice({ os, file })}
             >
               <Icon />
               <span className={styles.label}>{label}</span>
-            </span>
+            </a>
           );
-        }
-
-        return (
-          <a key={os} className={styles.option} href={href} aria-label={ariaLabel} title={title} rel="nofollow">
-            <Icon />
-            <span className={styles.label}>{label}</span>
-          </a>
-        );
-      })}
+        })}
+      </div>
+      {notice && (
+        <div className={styles.notice} role="status">
+          <span>{noticeText(notice)}</span>
+          <button type="button" className={styles.close} onClick={() => setNotice(null)} aria-label="Dismiss">
+            &times;
+          </button>
+        </div>
+      )}
     </div>
   );
 }
