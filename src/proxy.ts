@@ -11,7 +11,12 @@ export function proxy(request: NextRequest) {
   const hasSession = request.cookies.get("has_session")?.value === "true";
 
   if (!hasSession) {
-    return NextResponse.redirect(new URL("/", request.url));
+    // Clone nextUrl (not `new URL("/", request.url)`) so the redirect keeps
+    // the basePath, i.e. goes to /isl/ rather than the domain root.
+    const url = request.nextUrl.clone();
+    url.pathname = "/";
+    url.search = "";
+    return NextResponse.redirect(url);
   }
 
   return NextResponse.next();

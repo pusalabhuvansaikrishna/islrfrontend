@@ -15,11 +15,15 @@ COPY . .
 # NEXT_PUBLIC_* values are baked into the JS bundle at BUILD time, so they
 # must be passed as build args (setting them on the running container has
 # no effect). Example:
-#   docker build --build-arg NEXT_PUBLIC_API_BASE_URL=https://drishti.iiit.ac.in/api .
+#   docker build --build-arg NEXT_PUBLIC_BASE_PATH=/isl --build-arg NEXT_PUBLIC_API_BASE_URL=/isl/api .
+# NEXT_PUBLIC_BASE_PATH is the sub-path the proxy serves the site under
+# (Next.js basePath); leave it empty only when served at the domain root.
+ARG NEXT_PUBLIC_BASE_PATH=/isl
 ARG NEXT_PUBLIC_API_BASE_URL
 ARG NEXT_PUBLIC_GOPRO_AGENT_URL=http://localhost:8787
 # Fail loudly instead of silently shipping an image that calls localhost:8000.
-RUN test -n "$NEXT_PUBLIC_API_BASE_URL" || (echo "ERROR: build arg NEXT_PUBLIC_API_BASE_URL is required (e.g. https://drishti.iiit.ac.in/api)" && exit 1)
+RUN test -n "$NEXT_PUBLIC_API_BASE_URL" || (echo "ERROR: build arg NEXT_PUBLIC_API_BASE_URL is required (e.g. /isl/api)" && exit 1)
+ENV NEXT_PUBLIC_BASE_PATH=$NEXT_PUBLIC_BASE_PATH
 ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
 ENV NEXT_PUBLIC_GOPRO_AGENT_URL=$NEXT_PUBLIC_GOPRO_AGENT_URL
 # Set to "1" to disable Next.js telemetry during build

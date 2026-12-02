@@ -5,7 +5,7 @@ import styles from "./page.module.css";
 import ThemeToggle from "@/components/ThemeToggle";
 import AgentDownloadButtons from "@/components/AgentDownloadButtons";
 import RequestAccountModal from "@/components/RequestAccountModal";
-import { BASE_URL } from "@/config/api";
+import { BASE_URL, withBasePath } from "@/config/api";
 
 export default function LoginPage() {
   const [username, setUsername] = useState("");
@@ -48,7 +48,7 @@ export default function LoginPage() {
       }
 
       document.cookie = "has_session=true; path=/; SameSite=Lax";
-      window.location.href = "/dashboard";
+      window.location.href = withBasePath("/dashboard");
     } catch {
       setError("Unable to connect to the server. Please try again.");
     } finally {

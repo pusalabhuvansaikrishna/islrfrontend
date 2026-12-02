@@ -144,6 +144,7 @@ import {
   type AngleAssignments,
 } from "@/lib/cameraAssignments";
 import { uploadTakeVideos, ApiError, type UploadTakeVideoFile, type TranscriptionRow } from "@/lib/api";
+import { withBasePath } from "@/config/api";
 
 const NO_SELECTION_SCRIPT =
   "Select a transcription on the left to load its script here.";
@@ -1806,7 +1807,7 @@ export default function RecorderPanel({
 
   const handleOpenTeleprompter = useCallback(() => {
     const win = window.open(
-      `/teleprompter/${jobId}/${sessionId}`,
+      withBasePath(`/teleprompter/${jobId}/${sessionId}`),
       "session-teleprompter",
       "width=900,height=600"
     );

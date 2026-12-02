@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import styles from "./page.module.css";
+import { withBasePath } from "@/config/api";
 import StartSessionModal from "./StartSessionModal";
 import {
   getJob,
@@ -233,7 +234,7 @@ export default function JobDetailPage() {
   return (
     <div className={styles.page}>
       <div className={styles.breadcrumb}>
-        <a href="/dashboard/jobs" className={styles.breadcrumbLink}>
+        <a href={withBasePath("/dashboard/jobs")} className={styles.breadcrumbLink}>
           Jobs
         </a>
         <span className={styles.breadcrumbSep}>/</span>
