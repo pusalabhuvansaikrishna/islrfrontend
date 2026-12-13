@@ -18,6 +18,7 @@ import {
 } from "@/lib/api"; // TODO: adjust path if your api module lives elsewhere
 import styles from "./page.module.css";
 import RecorderPanel from "./RecorderPanel";
+import UploadsPanel from "@/components/uploads/UploadsPanel";
 
 function formatDuration(seconds: number | null | undefined): string {
   if (seconds == null || !Number.isFinite(seconds)) return "—";
@@ -80,6 +81,12 @@ export default function SessionDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [ending, setEnding] = useState(false);
+
+  // Background uploads of original videos (see UploadsPanel). They run in the
+  // GoPro Agent, so they are tracked here only to warn before ending the
+  // session and to refresh the lists when another video lands on the backend.
+  const [activeUploads, setActiveUploads] = useState(0);
+  const [uploadsRefreshKey, setUploadsRefreshKey] = useState(0);
 
   const isEnded = !!session?.ended_at;
 
@@ -192,12 +199,25 @@ export default function SessionDetailPage() {
     [refreshLists]
   );
 
+  // A queued upload shows up in the panel right away; the lists are refreshed
+  // as before (and again whenever a background upload completes).
+  const handleUploadQueued = useCallback(() => {
+    setUploadsRefreshKey((k) => k + 1);
+    void refreshLists();
+  }, [refreshLists]);
+
   const handleEndSession = useCallback(async () => {
     // Final confirmation -- ending the session triggers a one-time email
     // to the CSV/job's requestor (see the backend's end-session endpoint),
     // so the copy here makes that consequence explicit before the request
     // fires, on top of the usual "no more uploads / unsaved take" warning.
-    const message = recorderBusy
+    const uploadsNote =
+      activeUploads > 0
+        ? `\n\n${activeUploads} video upload${activeUploads === 1 ? " is" : "s are"} still running in the ` +
+          "background. Uploads that have already started will continue and finish after the " +
+          "session ends, as long as the GoPro Agent keeps running on this computer."
+        : "";
+    const message = (recorderBusy
       ? "Final confirmation: end this session?\n\n" +
         "It looks like a recording may still be in progress. Anything you " +
         "recorded but haven't uploaded yet will be lost. " +
@@ -210,7 +230,7 @@ export default function SessionDetailPage() {
         "You won't be able to add recordings to this session afterwards, " +
         "but a new session for the same signer will pick up whatever is still remaining.\n\n" +
         "This will also email the owner who requested this CSV file to let them know " +
-        "the session is complete.";
+        "the session is complete.") + uploadsNote;
 
     const ok = window.confirm(message);
     if (!ok) return;
@@ -237,7 +257,16 @@ export default function SessionDetailPage() {
     } finally {
       setEnding(false);
     }
-  }, [jobId, sessionId, loadData, recorderBusy]);
+  }, [jobId, sessionId, loadData, recorderBusy, activeUploads]);
+
+  // Another original video was verified and stored: show it in the lists.
+  const handleVideoCompleted = useCallback(() => {
+    if (session?.ended_at) {
+      void loadData(session);
+    } else {
+      void refreshLists();
+    }
+  }, [session, loadData, refreshLists]);
 
   return (
     <div className={styles.page}>
@@ -292,6 +321,16 @@ export default function SessionDetailPage() {
           </div>
         )}
       </header>
+
+      {session && (
+        <UploadsPanel
+          jobId={jobId}
+          sessionId={sessionId}
+          refreshKey={uploadsRefreshKey}
+          onVideoCompleted={handleVideoCompleted}
+          onActiveCountChange={setActiveUploads}
+        />
+      )}
 
       {loading ? (
         <p className={styles.stateText}>Loading session…</p>
@@ -477,7 +516,7 @@ export default function SessionDetailPage() {
               transcription={selectedTranscription}
               onBusyChange={setRecorderBusy}
               disabled={ending}
-              onUploadComplete={refreshLists}
+              onUploadComplete={handleUploadQueued}
             />
           </main>
         </div>

@@ -691,6 +691,83 @@ export function uploadTakeVideos(
   });
 }
 
+// ---------------- Resumable uploads of ORIGINAL videos ----------------
+//
+// Large original GoPro files are not sent by the browser at all: the GoPro
+// Agent on the recording PC uploads them in the background, in chunks, and
+// resumes by itself after any interruption (see lib/backgroundUploads.ts and
+// the backend's routers/uploads.py). The browser only
+//   1. asks the backend for an upload grant for the session (below),
+//   2. hands it to the agent together with the clips to upload, and
+//   3. shows the progress the BACKEND reports, which is correct after a page
+//      refresh or on another computer.
+
+export type UploadGrant = {
+  token: string;
+  expires_in: number;
+  chunk_size: number;
+  max_bytes: number;
+};
+
+/** Authorisation the agent uses to upload into this (open) session. */
+export async function createUploadGrant(jobId: string, sessionId: string): Promise<UploadGrant> {
+  return apiFetch<UploadGrant>(`/jobs/${jobId}/sessions/${sessionId}/upload-grant`, {
+    method: "POST",
+  });
+}
+
+/** Backend's own state of one upload. */
+export type ServerUploadStatus =
+  | "PENDING"
+  | "UPLOADING"
+  | "VERIFYING"
+  | "COMPLETED"
+  | "FAILED"
+  | "CANCELLED";
+
+export type SessionUpload = {
+  upload_id: string;
+  transcription_id: string;
+  transcription_text: string;
+  row_number: number | null;
+  take_key: string;
+  angle: ViewAngle;
+  is_valid: boolean;
+  filename: string;
+  status: ServerUploadStatus;
+  error: string | null;
+  /** Original + its browser-playable copy. */
+  total_bytes: number;
+  received_bytes: number;
+  take_id: string | null;
+  video_id: string | null;
+  created_at: string;
+  last_activity_at: string;
+  completed_at: string | null;
+};
+
+export type SessionUploads = {
+  session_id: string;
+  total: number;
+  completed: number;
+  failed: number;
+  /** PENDING + UPLOADING + VERIFYING */
+  active: number;
+  total_bytes: number;
+  received_bytes: number;
+  items: SessionUpload[];
+};
+
+/** Every resumable upload of a session, with per-video and overall progress. */
+export async function listSessionUploads(jobId: string, sessionId: string): Promise<SessionUploads> {
+  return apiFetch<SessionUploads>(`/jobs/${jobId}/sessions/${sessionId}/uploads`);
+}
+
+/** Cancels an unfinished upload on the backend and frees its chunks. */
+export async function cancelSessionUpload(uploadId: string): Promise<void> {
+  await apiFetch<unknown>(`/uploads/${uploadId}`, { method: "DELETE" });
+}
+
 // ---------------- Videos: search takes by transcription text ----------------
 //
 // GET /videos/search -- results are GROUPED:

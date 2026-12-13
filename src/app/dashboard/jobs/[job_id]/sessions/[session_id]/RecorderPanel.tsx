@@ -144,6 +144,7 @@ import {
   type AngleAssignments,
 } from "@/lib/cameraAssignments";
 import { uploadTakeVideos, ApiError, type UploadTakeVideoFile, type TranscriptionRow } from "@/lib/api";
+import { AgentUploadUnsupportedError, startBackgroundUpload } from "@/lib/backgroundUploads";
 import { withBasePath } from "@/config/api";
 
 const NO_SELECTION_SCRIPT =
@@ -1012,6 +1013,13 @@ function RecordingsModal({
   const [uploadQueuePos, setUploadQueuePos] = useState(0);
   const uploadCancelRef = useRef<(() => void) | null>(null);
   const uploadAbortedRef = useRef(false);
+  // How many attempts of the last upload run were handed to the GoPro Agent
+  // for background upload of the ORIGINAL files (as opposed to being sent by
+  // this page). Only changes the wording of the success message.
+  const [backgroundCount, setBackgroundCount] = useState(0);
+  // Set once the agent turns out to be too old to upload by itself, so the
+  // rest of this page's lifetime goes straight to the browser upload.
+  const agentUploadUnsupportedRef = useRef(false);
 
   // Which clip (if any) is currently being shown on the teleprompter
   // window in place of its script. Purely local UI state -- the
@@ -1180,6 +1188,7 @@ function RecordingsModal({
     setUploadPhase("uploading");
     setUploadProgress(0);
     setUploadError(null);
+    let handedToAgent = 0;
 
     for (let i = 0; i < uploadQueue.length; i++) {
       if (uploadAbortedRef.current) return;
@@ -1205,6 +1214,40 @@ function RecordingsModal({
       if (clips.length === 0) continue;
 
       try {
+        // Recordings made through the GoPro Agent: the agent uploads the
+        // ORIGINAL files itself, in the background, in resumable chunks. This
+        // page only queues them -- no video is loaded into the browser, and
+        // the transfer survives a refresh. (Imported files and old agents
+        // still go through the browser upload below.)
+        const viaAgent =
+          !agentUploadUnsupportedRef.current &&
+          clips.every((clip) => !clip.cameraId.startsWith(MANUAL_CAMERA_PREFIX));
+        if (viaAgent) {
+          try {
+            await startBackgroundUpload({
+              jobId,
+              sessionId,
+              transcriptionId,
+              takeId: transcriptionId,
+              isValid: attemptValidityRef.current[attemptIndex] ?? DEFAULT_ATTEMPT_VALIDITY,
+              clips: clips.map((clip) => ({
+                cameraId: clip.cameraId,
+                filename: clip.filename,
+                angle: angleForClip(attemptIndex, clip.cameraId),
+                camera: cameraForClip(attemptIndex, clip.cameraId),
+              })),
+            });
+            if (uploadAbortedRef.current) return;
+            handedToAgent += 1;
+            setUploadProgress(((i + 1) / uploadQueue.length) * 100);
+            onAttemptUploaded?.(attemptIndex);
+            continue;
+          } catch (err) {
+            if (!(err instanceof AgentUploadUnsupportedError)) throw err;
+            agentUploadUnsupportedRef.current = true; // old agent: upload from the browser instead
+          }
+        }
+
         const targets: UploadTakeVideoFile[] = await Promise.all(
           clips.map(async (clip) => ({
             angle: angleForClip(attemptIndex, clip.cameraId),
@@ -1252,6 +1295,7 @@ function RecordingsModal({
     }
 
     setUploadProgress(100);
+    setBackgroundCount(handedToAgent);
     setUploadPhase("success");
     onUploadComplete?.();
   }, [
@@ -1475,7 +1519,10 @@ function RecordingsModal({
                 ) : uploadPhase === "success" ? (
                   <div style={modalStyles.progressStatusRow}>
                     <span style={modalStyles.successText}>
-                      ✓ Uploaded {uploadQueue.length} recording{uploadQueue.length === 1 ? "" : "s"}
+                      {backgroundCount > 0
+                        ? `✓ ${uploadQueue.length} recording${uploadQueue.length === 1 ? "" : "s"} queued — ` +
+                          "the original videos upload in the background. Progress is shown at the top of the session page; you can keep recording."
+                        : `✓ Uploaded ${uploadQueue.length} recording${uploadQueue.length === 1 ? "" : "s"}`}
                     </span>
                     <button
                       type="button"
