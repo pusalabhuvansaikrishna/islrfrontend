@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import styles from "./page.module.css";
 import ThemeToggle from "@/components/ThemeToggle";
 import AgentDownloadButtons from "@/components/AgentDownloadButtons";
@@ -107,6 +108,9 @@ export default function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   className={styles.input}
                 />
+                <Link href="/forgot-password" className={styles.forgotLink}>
+                  Forgot Password?
+                </Link>
               </div>
 
               {error && <p className={styles.error}>{error}</p>}

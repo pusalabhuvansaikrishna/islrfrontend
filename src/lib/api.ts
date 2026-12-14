@@ -1547,3 +1547,18 @@ export async function listSigners(
     })}`
   );
 }
+// ---- Account: change own password ----
+
+/** POST /auth/change-password. The backend re-issues this session's cookies
+ *  and signs every other session of the user out. */
+export async function changePassword(data: {
+  current_password: string;
+  new_password: string;
+  confirm_password: string;
+}): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>("/auth/change-password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}

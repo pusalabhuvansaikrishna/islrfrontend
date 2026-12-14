@@ -5,6 +5,7 @@ import styles from "./Header.module.css";
 import { useAuth } from "@/lib/auth-context";
 import type { CurrentUser } from "@/lib/auth";
 import RequestJobModal from "./RequestJobModal";
+import ChangePasswordModal from "./ChangePasswordModal";
 
 function BrandMark() {
   return (
@@ -32,6 +33,7 @@ export default function Header({
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [requestModalOpen, setRequestModalOpen] = useState(false);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -118,6 +120,17 @@ export default function Header({
               </div>
               <button
                 type="button"
+                className={`${styles.dropdownItem} ${styles.dropdownItemNeutral}`}
+                onClick={() => {
+                  setMenuOpen(false);
+                  setChangePasswordOpen(true);
+                }}
+                role="menuitem"
+              >
+                Change password
+              </button>
+              <button
+                type="button"
                 className={styles.dropdownItem}
                 onClick={handleLogout}
                 disabled={loggingOut}
@@ -134,6 +147,10 @@ export default function Header({
         open={requestModalOpen}
         onClose={() => setRequestModalOpen(false)}
       />
+
+      {changePasswordOpen && (
+        <ChangePasswordModal onClose={() => setChangePasswordOpen(false)} />
+      )}
     </header>
   );
 }

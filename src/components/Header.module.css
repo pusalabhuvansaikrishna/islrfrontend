@@ -150,6 +150,11 @@
   transition: background-color 0.15s ease;
 }
 
+.dropdownItemNeutral {
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+}
+
 .dropdownItem:hover:not(:disabled) {
   background: var(--bg);
 }
