@@ -4,7 +4,7 @@ import { useState } from "react";
 import styles from "./page.module.css";
 import RolesPanel from "./RolesPanel";
 import PermissionsPanel from "./PermissionsPanel";
-import RequireRole from "@/components/RequireRole";
+import RequireAccess from "@/components/RequireAccess";
 
 type Tab = "roles" | "permissions";
 
@@ -12,7 +12,7 @@ export default function RolesPermissionsPage() {
   const [tab, setTab] = useState<Tab>("roles");
 
   return (
-    <RequireRole>
+    <RequireAccess href="/dashboard/roles-permissions">
       <div className={styles.wrap}>
         <div className={styles.pageHeader}>
           <div>
@@ -50,6 +50,6 @@ export default function RolesPermissionsPage() {
 
         {tab === "roles" ? <RolesPanel /> : <PermissionsPanel />}
       </div>
-    </RequireRole>
+    </RequireAccess>
   );
 }

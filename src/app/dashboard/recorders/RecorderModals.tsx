@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { authFetch } from "@/lib/authFetch";
 import styles from "./RecorderModals.module.css";
 import { BASE_URL } from "@/config/api";
 import type { RecorderRecord } from "./types";
@@ -128,7 +129,7 @@ export function RecorderFormModal({
 
     setSubmitting(true);
     try {
-      const res = await fetch(
+      const res = await authFetch(
         isCreate ? `${BASE_URL}/recorders` : `${BASE_URL}/recorders/${recorder!.user_id}`,
         {
           method: isCreate ? "POST" : "PUT",
@@ -273,7 +274,7 @@ export function ResetPasswordModal({
 
     setSubmitting(true);
     try {
-      const res = await fetch(`${BASE_URL}/recorders/${recorder.user_id}/reset-password`, {
+      const res = await authFetch(`${BASE_URL}/recorders/${recorder.user_id}/reset-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

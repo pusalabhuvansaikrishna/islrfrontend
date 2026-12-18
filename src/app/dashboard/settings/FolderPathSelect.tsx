@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { authFetch } from "@/lib/authFetch";
 import styles from "./FolderPathSelect.module.css";
 import { BASE_URL } from "@/config/api";
 
@@ -49,7 +50,7 @@ export default function FolderPathSelect({
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(`${BASE_URL}/settings/${endpoint}`, {
+        const res = await authFetch(`${BASE_URL}/settings/${endpoint}`, {
           credentials: "include",
         });
 
@@ -98,7 +99,7 @@ export default function FolderPathSelect({
     setSaved(false);
 
     try {
-      const res = await fetch(`${BASE_URL}/settings/${endpoint}`, {
+      const res = await authFetch(`${BASE_URL}/settings/${endpoint}`, {
         method: "PUT",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -144,7 +145,7 @@ export default function FolderPathSelect({
     setCreatingError(null);
 
     try {
-      const res = await fetch(`${BASE_URL}/settings/root-path/folders`, {
+      const res = await authFetch(`${BASE_URL}/settings/root-path/folders`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },

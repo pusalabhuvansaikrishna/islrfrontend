@@ -11,8 +11,8 @@
 //   PATCH /jobs/{job_id}/takes/{take_id}/validate
 // which flips a take's is_valid status (requires CreateDataset permission).
 //
-// TODO(integration): this file makes its own fetch() calls with a local
-// API_BASE_URL constant and a bare `fetch(..., { credentials: "include" })`
+// TODO(integration): this file makes its own authFetch() calls (refresh on
+// 401 included) with a local API_BASE_URL constant
 // rather than going through your existing lib/api.ts helper (getJob,
 // listSignerPendingTranscriptions, etc.), because that file's contents
 // (its base URL constant, its auth-header/cookie handling, its ApiError
@@ -20,6 +20,7 @@
 // below for real lib/api.ts exports once you've wired them there.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { authFetch } from "@/lib/authFetch";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import styles from "./page.module.css";
@@ -73,7 +74,7 @@ async function fetchTranscriptionTakes(
   jobId: string,
   transcriptionId: string
 ): Promise<TranscriptionTakesResponse> {
-  const res = await fetch(
+  const res = await authFetch(
     `${API_BASE_URL}/jobs/${jobId}/transcriptions/${transcriptionId}/takes`,
     { credentials: "include" }
   );
@@ -89,7 +90,7 @@ async function validateTake(
   takeId: string,
   isValid: boolean
 ): Promise<TakeOut> {
-  const res = await fetch(`${API_BASE_URL}/jobs/${jobId}/takes/${takeId}/validate`, {
+  const res = await authFetch(`${API_BASE_URL}/jobs/${jobId}/takes/${takeId}/validate`, {
     method: "PATCH",
     credentials: "include",
     headers: { "Content-Type": "application/json" },

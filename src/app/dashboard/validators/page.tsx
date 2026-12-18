@@ -11,7 +11,7 @@ import { useState } from "react";
 import styles from "../admins/page.module.css";
 import AnnotatorsPanel from "../annotators/AnnotatorsPanel";
 import CreateAnnotatorModal from "../annotators/CreateAnnotatorModal";
-import RequireRole from "@/components/RequireRole";
+import RequireAccess from "@/components/RequireAccess";
 import { VALIDATOR_KIND } from "../annotators/types";
 
 export default function ValidatorsPage() {
@@ -25,7 +25,7 @@ export default function ValidatorsPage() {
   }
 
   return (
-    <RequireRole allowed={["SuperAdmin", "Admin", "RecorderAdmin"]}>
+    <RequireAccess href="/dashboard/validators">
       <div className={styles.wrap}>
         <div className={styles.pageHeader}>
           <div>
@@ -48,6 +48,6 @@ export default function ValidatorsPage() {
           />
         )}
       </div>
-    </RequireRole>
+    </RequireAccess>
   );
 }

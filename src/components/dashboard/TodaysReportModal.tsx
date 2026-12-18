@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { authFetch } from "@/lib/authFetch";
 import styles from "./TodaysReportModal.module.css";
 import EmailReportForm from "./EmailReportForm";
 import { fetchJobProgress, type JobProgress } from "@/lib/api/jobProgress";
@@ -67,7 +68,7 @@ export default function TodaysReportModal({ onClose }: { onClose: () => void }) 
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`${BASE_URL}/me`, { credentials: "include" });
+        const res = await authFetch(`${BASE_URL}/me`, { credentials: "include" });
         if (!res.ok) return;
         const me: { permissions?: string[] } = await res.json();
         if (!cancelled) setCanEmail((me.permissions ?? []).includes("EmailReports"));

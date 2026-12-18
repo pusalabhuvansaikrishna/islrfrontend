@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { authFetch } from "@/lib/authFetch";
 import styles from "./JobRequestModals.module.css";
 import { BASE_URL } from "@/config/api";
 import type { JobRequestRecord, PreviewResponse, PreviewRow } from "./types";
@@ -97,7 +98,7 @@ export function ApproveJobModal({
     setError("");
     setSubmitting(true);
     try {
-      const res = await fetch(`${BASE_URL}/job-requests/${request.job_request_id}/approve`, {
+      const res = await authFetch(`${BASE_URL}/job-requests/${request.job_request_id}/approve`, {
         method: "POST",
         credentials: "include",
       });
@@ -155,7 +156,7 @@ export function DenyJobModal({
     setError("");
     setSubmitting(true);
     try {
-      const res = await fetch(`${BASE_URL}/job-requests/${request.job_request_id}/reject`, {
+      const res = await authFetch(`${BASE_URL}/job-requests/${request.job_request_id}/reject`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -241,7 +242,7 @@ export function CsvPreviewModal({
       const params = new URLSearchParams({ skip: String(skip), limit: String(PREVIEW_PAGE_SIZE) });
       if (term.trim()) params.set("search", term.trim());
 
-      const res = await fetch(
+      const res = await authFetch(
         `${BASE_URL}/job-requests/${request.job_request_id}/preview?${params.toString()}`,
         { credentials: "include" }
       );
@@ -279,7 +280,7 @@ export function CsvPreviewModal({
     setDownloadError("");
     setDownloading(true);
     try {
-      const res = await fetch(`${BASE_URL}/job-requests/${request.job_request_id}/csv`, {
+      const res = await authFetch(`${BASE_URL}/job-requests/${request.job_request_id}/csv`, {
         credentials: "include",
       });
       if (!res.ok) {

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import styles from "./page.module.css";
 import RecorderAdminsPanel from "./RecorderAdminsPanel";
-import RequireRole from "@/components/RequireRole";
+import RequireAccess from "@/components/RequireAccess";
 
 export default function RecorderAdminsPage() {
   // Bumped each time the header button is clicked; the panel opens its
@@ -11,7 +11,7 @@ export default function RecorderAdminsPage() {
   const [createRequested, setCreateRequested] = useState(0);
 
   return (
-    <RequireRole>
+    <RequireAccess href="/dashboard/recorder-admins">
       <div className={styles.wrap}>
         <div className={styles.pageHeader}>
           <div>
@@ -31,6 +31,6 @@ export default function RecorderAdminsPage() {
 
         <RecorderAdminsPanel createRequested={createRequested} />
       </div>
-    </RequireRole>
+    </RequireAccess>
   );
 }

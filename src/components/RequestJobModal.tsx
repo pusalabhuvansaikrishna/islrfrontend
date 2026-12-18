@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type DragEvent, type ChangeEvent } from "react";
+import { authFetch } from "@/lib/authFetch";
 import { useRouter } from "next/navigation";
 import styles from "./RequestJobModal.module.css";
 import { listJobs, ApiError, type Job } from "@/lib/api";
@@ -196,7 +197,7 @@ export default function RequestJobModal({ open, onClose, onSubmitted }: RequestJ
       if (notes.trim()) form.append("notes", notes.trim());
 
       // No Content-Type header: the browser sets the multipart boundary itself.
-      const res = await fetch(`${BASE_URL}/job-requests`, {
+      const res = await authFetch(`${BASE_URL}/job-requests`, {
         method: "POST",
         credentials: "include",
         body: form,

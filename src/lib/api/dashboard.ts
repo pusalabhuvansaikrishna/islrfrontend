@@ -3,6 +3,7 @@
 // ---------------------------------------------------------------------
 
 import { BASE_URL } from "@/config/api";
+import { authFetch } from "@/lib/authFetch";
 
 export type JobStatus = "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
 
@@ -91,7 +92,7 @@ export async function fetchDashboardInsights(
 
   // No Content-Type header: this is a bodyless GET, and leaving it off
   // avoids an unnecessary CORS preflight.
-  const res = await fetch(`${BASE_URL}/dashboard/insights${qs ? `?${qs}` : ""}`, {
+  const res = await authFetch(`${BASE_URL}/dashboard/insights${qs ? `?${qs}` : ""}`, {
     method: "GET",
     credentials: "include",
   });

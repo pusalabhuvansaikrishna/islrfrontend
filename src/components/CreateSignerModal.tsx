@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { authFetch } from "@/lib/authFetch";
 import styles from "./CreateSignerModal.module.css";
 import { BASE_URL } from "@/config/api";
 import PhotoCaptureModal from "./Photocapturemodal";
@@ -95,7 +96,7 @@ export default function CreateSignerModal({ onClose, onCreated }: CreateSignerMo
 
     setSubmitting(true);
     try {
-      const res = await fetch(`${BASE_URL}/signers`, {
+      const res = await authFetch(`${BASE_URL}/signers`, {
         method: "POST",
         credentials: "include",
         body: formData,

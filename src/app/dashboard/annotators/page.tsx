@@ -4,7 +4,7 @@ import { useState } from "react";
 import styles from "../admins/page.module.css";
 import AnnotatorsPanel from "./AnnotatorsPanel";
 import CreateAnnotatorModal from "./CreateAnnotatorModal";
-import RequireRole from "@/components/RequireRole";
+import RequireAccess from "@/components/RequireAccess";
 import type { Annotator } from "./types";
 
 export default function AnnotatorsPage() {
@@ -18,7 +18,7 @@ export default function AnnotatorsPage() {
   }
 
   return (
-    <RequireRole allowed={["SuperAdmin", "Admin"]}>
+    <RequireAccess href="/dashboard/annotators">
       <div className={styles.wrap}>
         <div className={styles.pageHeader}>
           <div>
@@ -46,6 +46,6 @@ export default function AnnotatorsPage() {
           />
         )}
       </div>
-    </RequireRole>
+    </RequireAccess>
   );
 }

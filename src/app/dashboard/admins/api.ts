@@ -3,6 +3,7 @@
 // (credentials: "include"), no bearer token involved.
 
 import { BASE_URL } from "@/config/api";
+import { authFetch } from "@/lib/authFetch";
 
 export class ApiError extends Error {
   status: number;
@@ -16,7 +17,7 @@ export async function apiFetch<T>(
   path: string,
   init: RequestInit = {}
 ): Promise<T> {
-  const res = await fetch(`${BASE_URL}${path}`, {
+  const res = await authFetch(`${BASE_URL}${path}`, {
     ...init,
     credentials: "include",
     headers: {

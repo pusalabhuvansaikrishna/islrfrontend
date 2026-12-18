@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { authFetch } from "@/lib/authFetch";
 import styles from "./page.module.css";
 import { BASE_URL } from "@/config/api";
 import { ResearcherFormModal, ResetPasswordModal, errorFrom } from "./ResearcherModals";
@@ -30,7 +31,7 @@ export default function ResearchersPage() {
     setViewState("loading");
     setErrorText(null);
     try {
-      const res = await fetch(`${BASE_URL}/researchers`, { credentials: "include" });
+      const res = await authFetch(`${BASE_URL}/researchers`, { credentials: "include" });
 
       if (res.status === 403) {
         setViewState("unauthorized");
@@ -74,7 +75,7 @@ export default function ResearchersPage() {
     setActionError("");
     setBusyId(r.user_id);
     try {
-      const res = await fetch(`${BASE_URL}/researchers/${r.user_id}/status`, {
+      const res = await authFetch(`${BASE_URL}/researchers/${r.user_id}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

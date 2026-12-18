@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { authFetch } from "@/lib/authFetch";
 import { BASE_URL } from "@/config/api";
 
 /**
@@ -27,7 +28,7 @@ export function useSignerPhoto(signerId: string, hasPhoto: boolean) {
 
     (async () => {
       try {
-        const res = await fetch(`${BASE_URL}/signers/${signerId}/photo`, {
+        const res = await authFetch(`${BASE_URL}/signers/${signerId}/photo`, {
           credentials: "include",
         });
         if (!res.ok) throw new Error(`Photo request failed (${res.status})`);

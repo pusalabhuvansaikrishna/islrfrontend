@@ -2,200 +2,77 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { Fragment, useEffect, type ReactNode } from "react";
+import { homeRedirect, visibleNav, type AccessUser, type NavItemSpec } from "@/lib/access";
 import styles from "./Sidebar.module.css";
 
 type IconProps = { className?: string };
+type Icon = (props: IconProps) => ReactNode;
 
-type NavItem = {
-  label: string;
-  href: string;
-  icon: (props: IconProps) => ReactNode;
-  /** If set, only these roles see the item. */
-  roles?: string[];
-  /** If set, these roles never see the item (applied after `roles`). */
-  hiddenForRoles?: string[];
+// Which items a user sees is decided in lib/access.ts (NAV_GROUPS): by the
+// permissions -- and, where the backend still checks it, the role name -- that
+// the page's backend endpoint requires. This file only draws the result.
+const ICONS: Record<string, Icon> = {
+  "/dashboard": DashboardIcon,
+  "/dashboard/assigned-sessions": AssignedSessionsIcon,
+  "/dashboard/settings": SettingsIcon,
+  "/dashboard/annotations/submitted": AnnotationIcon,
+  "/dashboard/annotations/assigned": MyAnnotationJobsIcon,
+  "/dashboard/annotations/all": AnnotationJobsIcon,
+  "/dashboard/validations/assigned": ValidateIcon,
+  "/dashboard/validations/submitted": ValidationQueueIcon,
+  "/dashboard/validators": ValidatorIcon,
+  "/dashboard/jobs": JobsIcon,
+  "/dashboard/recorders": RecorderIcon,
+  "/dashboard/videos": VideoIcon,
+  "/dashboard/admins": ShieldIcon,
+  "/dashboard/recorder-admins": RecorderAdminIcon,
+  "/dashboard/annotators": EditIcon,
+  "/dashboard/users": UsersIcon,
+  "/dashboard/researchers": ResearcherIcon,
+  "/dashboard/requests": RequestsIcon,
+  "/dashboard/job-requests": JobRequestsIcon,
+  "/dashboard/roles-permissions": KeyIcon,
+  "/dashboard/change-role": ChangeRoleIcon,
+  "/dashboard/signer": SignerIcon,
 };
 
-const PRIVILEGED_ROLES = ["SuperAdmin", "Admin"];
-// Roles that can see the recorder section (Jobs + Recorders).
-const RECORDER_SECTION_ROLES = ["SuperAdmin", "RecorderAdmin"];
-// Roles that can see the Videos section.
-const VIDEOS_SECTION_ROLES = ["SuperAdmin", "Admin", "Researcher", "RecorderAdmin"];
-// Roles that can see every annotation job raised by users (Annotation Management).
-const ANNOTATION_JOBS_ROLES = ["SuperAdmin", "Admin", "RecorderAdmin"];
-// Roles that can see the "Assigned" annotation tasks.
-const ASSIGNED_ANNOTATION_ROLES = ["Annotator"];
-
-// Roles that only get their own work list and nothing else.
-const ANNOTATOR_ONLY_ROLES = ["Annotator"];
-const VALIDATOR_ONLY_ROLES = ["Validator"];
-const SINGLE_TASK_ROLES = [...ANNOTATOR_ONLY_ROLES, ...VALIDATOR_ONLY_ROLES];
-
-// Where these roles land instead of the main dashboard.
-const ANNOTATOR_HOME = "/dashboard/annotations/assigned";
-const VALIDATOR_HOME = "/dashboard/validations/assigned";
-const ROLE_HOME: Record<string, string> = { Annotator: ANNOTATOR_HOME, Validator: VALIDATOR_HOME };
-
-// Roles that manage the validation workflow (Submitted Validations, Validators).
-const VALIDATION_ADMIN_ROLES = ["SuperAdmin", "Admin", "RecorderAdmin"];
-
-// Visible to every role, except Annotator and Validator (who only see their own list).
-const GENERAL_ITEMS: NavItem[] = [
-  { label: "Dashboard", href: "/dashboard", icon: DashboardIcon, hiddenForRoles: SINGLE_TASK_ROLES },
-  { label: "Assigned Sessions", href: "/dashboard/assigned-sessions", icon: AssignedSessionsIcon, hiddenForRoles: SINGLE_TASK_ROLES },
-  { label: "Settings", href: "/dashboard/settings", icon: SettingsIcon, hiddenForRoles: SINGLE_TASK_ROLES },
-];
-
-// "Annotations" group: the logged-in user's own views.
-//  - Submitted: tasks I raised (same roles that can reach the Videos page)
-//  - Assigned:  tasks assigned to me (Annotator role only)
-const ANNOTATION_ITEMS: NavItem[] = [
-  { label: "Submitted", href: "/dashboard/annotations/submitted", icon: AnnotationIcon, roles: VIDEOS_SECTION_ROLES },
-  { label: "Assigned", href: "/dashboard/annotations/assigned", icon: MyAnnotationJobsIcon, roles: ASSIGNED_ANNOTATION_ROLES },
-];
-
-// "Annotation Management" group: SuperAdmin, Admin and RecorderAdmin only.
-const ANNOTATION_MANAGEMENT_ITEMS: NavItem[] = [
-  { label: "All Annotation Jobs", href: "/dashboard/annotations/all", icon: AnnotationJobsIcon },
-];
-
-// "Validations" group: the Validator's own list.
-const VALIDATION_ITEMS: NavItem[] = [
-  { label: "My Validations", href: VALIDATOR_HOME, icon: ValidateIcon, roles: VALIDATOR_ONLY_ROLES },
-];
-
-// "Validation Management" group: SuperAdmin, Admin and RecorderAdmin only.
-// Kept apart from Annotation Management: validation submissions are a separate list.
-const VALIDATION_MANAGEMENT_ITEMS: NavItem[] = [
-  { label: "Submitted Validations", href: "/dashboard/validations/submitted", icon: ValidationQueueIcon },
-  { label: "Validators", href: "/dashboard/validators", icon: ValidatorIcon },
-];
-
-// Visible to SuperAdmin and RecorderAdmin only.
-const RECORDER_ITEMS: NavItem[] = [
-  { label: "Jobs", href: "/dashboard/jobs", icon: JobsIcon },
-  { label: "Recorders", href: "/dashboard/recorders", icon: RecorderIcon },
-];
-
-// Visible to SuperAdmin, Admin, Researcher and RecorderAdmin.
-const VIDEOS_ITEMS: NavItem[] = [
-  { label: "Videos", href: "/dashboard/videos", icon: VideoIcon },
-];
-
-// Visible to SuperAdmin and Admin only — kept separate from GENERAL_ITEMS so
-// they can be rendered as their own group, below a divider.
-// To limit an item to SuperAdmin only, add: roles: ["SuperAdmin"]
-const RESTRICTED_ITEMS: NavItem[] = [
-  { label: "Admins", href: "/dashboard/admins", icon: ShieldIcon },
-  { label: "Recorder Admins", href: "/dashboard/recorder-admins", icon: RecorderAdminIcon },
-  { label: "Annotators", href: "/dashboard/annotators", icon: EditIcon },
-  { label: "Users", href: "/dashboard/users", icon: UsersIcon },
-  { label: "Researchers", href: "/dashboard/researchers", icon: ResearcherIcon },
-  { label: "Requests", href: "/dashboard/requests", icon: RequestsIcon },
-  { label: "Job Requests", href: "/dashboard/job-requests", icon: JobRequestsIcon },
-  { label: "Roles and Permissions", href: "/dashboard/roles-permissions", icon: KeyIcon },
-  { label: "Change Role", href: "/dashboard/change-role", icon: ChangeRoleIcon },
-  { label: "Signer", href: "/dashboard/signer", icon: SignerIcon },
-];
-
-export default function Sidebar({ role }: { role: string }) {
+export default function Sidebar({ user }: { user: AccessUser }) {
   const pathname = usePathname();
   const router = useRouter();
 
-  // Annotators and Validators don't get the main dashboard: after login (or
-  // any visit to /dashboard) send them straight to their own list. `replace`
-  // keeps the Back button from bouncing them between the two.
+  // Task-focused users (Annotators, Validators) don't get the main dashboard:
+  // after login (or any visit to /dashboard) send them straight to their own
+  // list. `replace` keeps the Back button from bouncing them between the two.
+  const home = homeRedirect(user);
   useEffect(() => {
-    const home = ROLE_HOME[role];
     if (home && pathname === "/dashboard") {
       router.replace(home);
     }
-  }, [role, pathname, router]);
+  }, [home, pathname, router]);
 
-  const canSeeRestricted = PRIVILEGED_ROLES.includes(role);
-  const canSeeRecorderSection = RECORDER_SECTION_ROLES.includes(role);
-  const canSeeVideosSection = VIDEOS_SECTION_ROLES.includes(role);
-  const canSeeAnnotationJobs = ANNOTATION_JOBS_ROLES.includes(role);
-  const canManageValidations = VALIDATION_ADMIN_ROLES.includes(role);
-  const isVisible = (item: NavItem) =>
-    (!item.roles || item.roles.includes(role)) &&
-    !(item.hiddenForRoles && item.hiddenForRoles.includes(role));
-  const generalItems = GENERAL_ITEMS.filter(isVisible);
-  const annotationItems = ANNOTATION_ITEMS.filter(isVisible);
-  const validationItems = VALIDATION_ITEMS.filter(isVisible);
-  const restrictedItems = RESTRICTED_ITEMS.filter(isVisible);
+  // Groups without a visible item (and so their headings) are already dropped.
+  const groups = visibleNav(user);
 
   return (
     <nav className={styles.sidebar} aria-label="Dashboard navigation">
-      {generalItems.length > 0 && <NavList items={generalItems} pathname={pathname} />}
-
-      {/* Hide the whole group when the role has no items in it. */}
-      {annotationItems.length > 0 && (
-        <>
-          {generalItems.length > 0 && <div className={styles.divider} role="separator" />}
-          <p className={styles.groupLabel}>Annotations</p>
-          <NavList items={annotationItems} pathname={pathname} />
-        </>
-      )}
-
-      {canSeeAnnotationJobs && (
-        <>
-          <div className={styles.divider} role="separator" />
-          <p className={styles.groupLabel}>Annotation Management</p>
-          <NavList items={ANNOTATION_MANAGEMENT_ITEMS} pathname={pathname} />
-        </>
-      )}
-
-      {validationItems.length > 0 && (
-        <>
-          {(generalItems.length > 0 || annotationItems.length > 0) && <div className={styles.divider} role="separator" />}
-          <p className={styles.groupLabel}>Validations</p>
-          <NavList items={validationItems} pathname={pathname} />
-        </>
-      )}
-
-      {canManageValidations && (
-        <>
-          <div className={styles.divider} role="separator" />
-          <p className={styles.groupLabel}>Validation Management</p>
-          <NavList items={VALIDATION_MANAGEMENT_ITEMS} pathname={pathname} />
-        </>
-      )}
-
-      {canSeeRecorderSection && (
-        <>
-          <div className={styles.divider} role="separator" />
-          <p className={styles.groupLabel}>Recorder Sections</p>
-          <NavList items={RECORDER_ITEMS} pathname={pathname} />
-        </>
-      )}
-
-      {canSeeVideosSection && (
-        <>
-          <div className={styles.divider} role="separator" />
-          <p className={styles.groupLabel}>Videos</p>
-          <NavList items={VIDEOS_ITEMS} pathname={pathname} />
-        </>
-      )}
-
-      {canSeeRestricted && restrictedItems.length > 0 && (
-        <>
-          <div className={styles.divider} role="separator" />
-          <p className={styles.groupLabel}>SuperAdmin Sections</p>
-          <NavList items={restrictedItems} pathname={pathname} />
-        </>
-      )}
+      {groups.map((group, index) => (
+        <Fragment key={group.label ?? "general"}>
+          {index > 0 && <div className={styles.divider} role="separator" />}
+          {group.label && <p className={styles.groupLabel}>{group.label}</p>}
+          <NavList items={group.items} pathname={pathname} />
+        </Fragment>
+      ))}
     </nav>
   );
 }
 
-function NavList({ items, pathname }: { items: NavItem[]; pathname: string }) {
+function NavList({ items, pathname }: { items: NavItemSpec[]; pathname: string }) {
   return (
     <ul className={styles.list}>
       {items.map((item) => {
         const isActive = pathname === item.href;
-        const Icon = item.icon;
+        const Icon = ICONS[item.href] ?? DashboardIcon;
         return (
           <li key={item.href}>
             <Link

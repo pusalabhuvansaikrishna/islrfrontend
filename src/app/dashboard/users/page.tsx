@@ -4,7 +4,7 @@ import { useState } from "react";
 import styles from "../admins/page.module.css";
 import UsersPanel from "./UsersPanel";
 import CreateUserModal from "./CreateUserModal";
-import RequireRole from "@/components/RequireRole";
+import RequireAccess from "@/components/RequireAccess";
 import type { UserAccount } from "./types";
 
 export default function UsersPage() {
@@ -18,7 +18,7 @@ export default function UsersPage() {
   }
 
   return (
-    <RequireRole allowed={["SuperAdmin", "Admin"]}>
+    <RequireAccess href="/dashboard/users">
       <div className={styles.wrap}>
         <div className={styles.pageHeader}>
           <div>
@@ -46,6 +46,6 @@ export default function UsersPage() {
           />
         )}
       </div>
-    </RequireRole>
+    </RequireAccess>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { authFetch } from "@/lib/authFetch";
 import styles from "@/components/CreateSignerModal.module.css";
 import { BASE_URL } from "@/config/api";
 import type { SignerRecord } from "@/components/CreateSignerModal";
@@ -92,7 +93,7 @@ export default function EditSignerModal({ signer, onClose, onUpdated }: EditSign
 
     setSubmitting(true);
     try {
-      const res = await fetch(`${BASE_URL}/signers/${signer.signer_id}`, {
+      const res = await authFetch(`${BASE_URL}/signers/${signer.signer_id}`, {
         method: "PATCH",
         credentials: "include",
         body: formData,

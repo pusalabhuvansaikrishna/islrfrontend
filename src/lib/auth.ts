@@ -1,4 +1,5 @@
 import { BASE_URL } from "@/config/api";
+import { refreshSession } from "@/lib/authFetch";
 
 export type CurrentUser = {
   user_id: string;
@@ -32,12 +33,9 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   }
 
   // Access token likely expired. Try to silently refresh, then retry once.
-  const refreshResponse = await fetch(`${BASE_URL}/refresh`, {
-    method: "POST",
-    credentials: "include",
-  });
-
-  if (!refreshResponse.ok) {
+  // Shared with authFetch(), so a page that fires several requests at once
+  // still sends a single POST /refresh.
+  if (!(await refreshSession())) {
     return null;
   }
 

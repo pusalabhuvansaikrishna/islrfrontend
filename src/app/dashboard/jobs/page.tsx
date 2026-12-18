@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import styles from "./page.module.css";
 import RequestJobModal from "@/components/RequestJobModal";
 import { listJobs, deleteJob, ApiError, type Job, type JobStatus } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
+import { DELETE_JOB_REQUIREMENT, meetsRequirement } from "@/lib/access";
 
 const STATUS_LABEL: Record<JobStatus, string> = {
   PENDING: "Pending",
@@ -49,10 +51,10 @@ export default function JobsPage() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  // TODO: replace with your real permission check (e.g. from your auth
-  // context: user.permissions.includes("DeleteJob")). The backend enforces
+  // Only holders of "DeleteJob" see the delete button. The backend enforces
   // this regardless; this only controls whether the button is shown.
-  const canDelete = true;
+  const { user } = useAuth();
+  const canDelete = meetsRequirement(user, DELETE_JOB_REQUIREMENT);
 
   // Debounce the raw input into the value that actually triggers a fetch,
   // and reset to page 0 whenever the search term changes.

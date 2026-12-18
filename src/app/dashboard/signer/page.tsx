@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { authFetch } from "@/lib/authFetch";
 import styles from "./page.module.css";
 import CreateSignerModal, { SignerRecord } from "@/components/CreateSignerModal";
 import EditSignerModal from "./EditSignerModal";
@@ -30,7 +31,7 @@ export default function SignersPage() {
       const params = new URLSearchParams({ skip: String(skip), limit: String(PAGE_SIZE) });
       if (searchTerm.trim()) params.set("search", searchTerm.trim());
 
-      const res = await fetch(`${BASE_URL}/signers?${params.toString()}`, {
+      const res = await authFetch(`${BASE_URL}/signers?${params.toString()}`, {
         credentials: "include",
       });
 

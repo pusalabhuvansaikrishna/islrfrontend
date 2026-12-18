@@ -2,11 +2,11 @@
 
 import styles from "./page.module.css";
 import ChangeRolePanel from "./ChangeRolePanel";
-import RequireRole from "@/components/RequireRole";
+import RequireAccess from "@/components/RequireAccess";
 
 export default function ChangeRolePage() {
   return (
-    <RequireRole>
+    <RequireAccess href="/dashboard/change-role">
       <div className={styles.wrap}>
         <div className={styles.pageHeader}>
           <div>
@@ -19,6 +19,6 @@ export default function ChangeRolePage() {
 
         <ChangeRolePanel />
       </div>
-    </RequireRole>
+    </RequireAccess>
   );
 }

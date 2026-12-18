@@ -24,7 +24,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "../../annotations/all/page.module.css";
 import AnnotationReviewModal from "@/components/annotations/AnnotationReviewModal";
-import RequireRole from "@/components/RequireRole";
+import RequireAccess from "@/components/RequireAccess";
 import {
   ApiError,
   assignValidationTask,
@@ -125,9 +125,9 @@ function useModalBehavior(onClose: () => void) {
 
 export default function SubmittedValidationsPage() {
   return (
-    <RequireRole allowed={["SuperAdmin", "Admin", "RecorderAdmin"]}>
+    <RequireAccess href="/dashboard/validations/submitted">
       <SubmittedValidations />
-    </RequireRole>
+    </RequireAccess>
   );
 }
 

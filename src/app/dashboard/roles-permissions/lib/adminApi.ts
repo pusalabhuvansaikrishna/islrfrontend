@@ -1,4 +1,5 @@
 import { BASE_URL } from "@/config/api";
+import { authFetch } from "@/lib/authFetch";
 
 export type Permission = {
   permission_id: string;
@@ -17,7 +18,7 @@ export type RoleWithPermissions = Role & {
 };
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${BASE_URL}${path}`, {
+  const res = await authFetch(`${BASE_URL}${path}`, {
     ...options,
     credentials: "include", // send the auth cookies your backend expects
     headers: {

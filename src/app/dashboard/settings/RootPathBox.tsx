@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { authFetch } from "@/lib/authFetch";
 import styles from "./RootPathBox.module.css";
 import { BASE_URL } from "@/config/api";
 
@@ -43,7 +44,7 @@ export default function RootPathBox() {
 
     async function load() {
       try {
-        const res = await fetch(`${BASE_URL}/settings/root-path`, {
+        const res = await authFetch(`${BASE_URL}/settings/root-path`, {
           method: "GET",
           credentials: "include",
         });
@@ -109,7 +110,7 @@ export default function RootPathBox() {
     setError(null);
 
     try {
-      const res = await fetch(`${BASE_URL}/settings/root-path`, {
+      const res = await authFetch(`${BASE_URL}/settings/root-path`, {
         method: "PUT",
         credentials: "include",
         headers: { "Content-Type": "application/json" },

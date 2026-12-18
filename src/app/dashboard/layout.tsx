@@ -24,7 +24,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
     <div className={styles.shell}>
       <Header user={user} />
       <div className={styles.body}>
-        <Sidebar role={user.role} />
+        <Sidebar user={user} />
         <main className={styles.main}>{children}</main>
       </div>
     </div>

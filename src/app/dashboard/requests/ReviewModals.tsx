@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { authFetch } from "@/lib/authFetch";
 import styles from "./ReviewModals.module.css";
 import { BASE_URL } from "@/config/api";
 import type { AccountRequestRecord, RoleOption } from "./types";
@@ -100,7 +101,7 @@ export function ApproveModal({
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`${BASE_URL}/account-requests/assignable-roles`, {
+        const res = await authFetch(`${BASE_URL}/account-requests/assignable-roles`, {
           credentials: "include",
         });
         const data = await res.json().catch(() => null);
@@ -130,7 +131,7 @@ export function ApproveModal({
     setError("");
     setSubmitting(true);
     try {
-      const res = await fetch(`${BASE_URL}/account-requests/${request.request_id}/approve`, {
+      const res = await authFetch(`${BASE_URL}/account-requests/${request.request_id}/approve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -258,7 +259,7 @@ export function DenyModal({
     setError("");
     setSubmitting(true);
     try {
-      const res = await fetch(`${BASE_URL}/account-requests/${request.request_id}/reject`, {
+      const res = await authFetch(`${BASE_URL}/account-requests/${request.request_id}/reject`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

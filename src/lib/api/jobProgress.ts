@@ -5,6 +5,7 @@
 // fetchDashboardInsights in src/lib/api/dashboard.ts.
 
 import { BASE_URL } from "@/config/api";
+import { authFetch } from "@/lib/authFetch";
 import { DashboardApiError, type JobStatus } from "@/lib/api/dashboard";
 
 export interface JobDailyCompleted {
@@ -84,7 +85,7 @@ export async function fetchJobProgress(
   query.set("tz", resolveTimeZone(params.tz));
 
   // Bodyless GET: no Content-Type header, avoiding a CORS preflight.
-  const res = await fetch(`${BASE_URL}/dashboard/job-progress?${query.toString()}`, {
+  const res = await authFetch(`${BASE_URL}/dashboard/job-progress?${query.toString()}`, {
     method: "GET",
     credentials: "include",
   });
@@ -101,7 +102,7 @@ export async function fetchJobProgress(
 export async function emailJobProgress(
   params: EmailJobProgressParams
 ): Promise<EmailJobProgressResponse> {
-  const res = await fetch(`${BASE_URL}/dashboard/job-progress/email`, {
+  const res = await authFetch(`${BASE_URL}/dashboard/job-progress/email`, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },

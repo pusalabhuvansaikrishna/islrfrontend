@@ -1,5 +1,6 @@
 import { BASE_URL } from "@/config/api";
 import type { SignerRecord } from "@/components/CreateSignerModal";
+import { authFetch } from "@/lib/authFetch";
 
 export class ApiError extends Error {
   status: number;
@@ -10,9 +11,9 @@ export class ApiError extends Error {
 }
 
 /**
- * Fetch wrapper for the backend API. Mirrors the access+refresh flow in
- * lib/auth.ts: on a 401, tries POST /refresh once, then retries the
- * original request. Throws ApiError for any non-2xx response.
+ * Fetch wrapper for the backend API, built on authFetch() (lib/authFetch.ts):
+ * on a 401 it tries POST /refresh once, then retries the original request.
+ * Throws ApiError for any non-2xx response.
  */
 async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await apiResponse(path, init);
@@ -26,23 +27,8 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 /** apiFetch() without the JSON parsing: returns the raw (successful) Response. */
 async function apiResponse(path: string, init: RequestInit = {}): Promise<Response> {
-  const doFetch = () =>
-    fetch(`${BASE_URL}${path}`, {
-      ...init,
-      credentials: "include",
-    });
-
-  let response = await doFetch();
-
-  if (response.status === 401) {
-    const refreshResponse = await fetch(`${BASE_URL}/refresh`, {
-      method: "POST",
-      credentials: "include",
-    });
-    if (refreshResponse.ok) {
-      response = await doFetch();
-    }
-  }
+  // authFetch sends the cookies and, on a 401, refreshes once and retries.
+  const response = await authFetch(`${BASE_URL}${path}`, init);
 
   if (!response.ok) {
     let detail: string = response.statusText;
@@ -1355,7 +1341,7 @@ type AnnotationListParams = {
  *
  * Backend route (new): GET /assigned-annotations. The backend scopes it to
  * the caller (assigned_to_user_id = current user), so no assignee filter is
- * sent from here. Requires the "SubmitforAnnotation" permission; callers
+ * sent from here. Requires the "AnnotateVideo" permission; callers
  * without it get a 403 (ApiError.status === 403).
  */
 export async function listMyAssignedAnnotations(

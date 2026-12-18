@@ -4,7 +4,7 @@ import { useState } from "react";
 import styles from "./page.module.css";
 import AdminsPanel from "./AdminsPanel";
 import CreateAdminModal from "./CreateAdminModal";
-import RequireRole from "@/components/RequireRole";
+import RequireAccess from "@/components/RequireAccess";
 import type { Admin } from "./types";
 
 export default function AdminsPage() {
@@ -18,7 +18,7 @@ export default function AdminsPage() {
   }
 
   return (
-    <RequireRole>
+    <RequireAccess href="/dashboard/admins">
       <div className={styles.wrap}>
         <div className={styles.pageHeader}>
           <div>
@@ -46,6 +46,6 @@ export default function AdminsPage() {
           />
         )}
       </div>
-    </RequireRole>
+    </RequireAccess>
   );
 }

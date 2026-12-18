@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { authFetch } from "@/lib/authFetch";
 import Link from "next/link";
 import styles from "./page.module.css";
 import { BASE_URL } from "@/config/api";
@@ -52,7 +53,7 @@ export default function JobRequestsPage() {
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch(`${BASE_URL}/me`, { credentials: "include" });
+        const res = await authFetch(`${BASE_URL}/me`, { credentials: "include" });
         if (!res.ok) return;
         const me: { permissions?: string[] } = await res.json();
         setPermissions(me.permissions ?? []);
@@ -74,7 +75,7 @@ export default function JobRequestsPage() {
         if (filter !== "ALL") params.set("status", filter);
         if (searchTerm.trim()) params.set("search", searchTerm.trim());
 
-        const res = await fetch(`${BASE_URL}/job-requests?${params.toString()}`, {
+        const res = await authFetch(`${BASE_URL}/job-requests?${params.toString()}`, {
           credentials: "include",
         });
 
