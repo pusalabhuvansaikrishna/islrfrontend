@@ -94,6 +94,9 @@ export default function LoginPage() {
                   className={styles.input}
                   spellCheck={false}
                 />
+                <Link href="/forgot-username" className={styles.forgotLink}>
+                  Forgot Username?
+                </Link>
               </div>
 
               <div className={styles.fieldGroup}>

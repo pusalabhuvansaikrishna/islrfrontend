@@ -111,6 +111,12 @@ export default function ForgotPasswordPage() {
               Back to login
             </Link>
           </p>
+          <p className={styles.footerText}>
+            Forgot your username instead?{" "}
+            <Link href="/forgot-username" className={styles.link}>
+              Get it by email
+            </Link>
+          </p>
         </>
       )}
     </AuthShell>

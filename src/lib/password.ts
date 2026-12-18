@@ -42,7 +42,7 @@ export type PasswordApiResult = { ok: boolean; status: number; message: string }
  * no cookie). Never throws: a network failure comes back as status 0.
  */
 export async function postPasswordApi(
-  path: "/auth/forgot-password" | "/auth/reset-password",
+  path: "/auth/forgot-password" | "/auth/reset-password" | "/auth/forgot-username",
   body: Record<string, string>,
   fallbackError: string,
 ): Promise<PasswordApiResult> {

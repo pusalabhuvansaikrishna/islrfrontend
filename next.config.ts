@@ -7,7 +7,8 @@ const basePath = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/$/, "");
 
 // The password-reset pages handle a one-time secret from an e-mail link:
 // never cache them, never frame them, and never pass their address on to
-// another site in a Referer header. (`source` gets the basePath automatically.)
+// another site in a Referer header. The forgot-username page gets the same
+// treatment. (`source` gets the basePath automatically.)
 const passwordPageHeaders = [
   { key: "Referrer-Policy", value: "no-referrer" },
   { key: "Cache-Control", value: "no-store" },
@@ -23,6 +24,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/reset-password", headers: passwordPageHeaders },
       { source: "/forgot-password", headers: passwordPageHeaders },
+      { source: "/forgot-username", headers: passwordPageHeaders },
     ];
   },
   typescript: {
