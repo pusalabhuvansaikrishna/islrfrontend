@@ -1,0 +1,512 @@
+/* Location: src/components/validation/ValidationWorkspace.module.css
+   The Validator's full-screen workspace: the current video as a card on top of
+   a stack (the queue) holding the transcription, the video and the VALID /
+   NOT VALID buttons, sized so all of it fits the window; the NOT VALID reason
+   box sits below the card. Same overlay / surface look as the review
+   workspace (AnnotationReviewModal.module.css); colours come from the theme. */
+
+.overlay {
+  --gutter: clamp(12px, 2vw, 32px);
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--gutter);
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: min(1200px, 100%);
+  /* A fixed height (not just a maximum), so the card inside can be sized to it. */
+  height: calc(100vh - 2 * var(--gutter));
+  height: calc(100dvh - 2 * var(--gutter));
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px clamp(16px, 1.6vw, 28px);
+  border-bottom: 1px solid var(--border);
+}
+
+.headerTitle {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.headerMeta {
+  margin-left: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.closeButton {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.closeButton:hover {
+  border-color: var(--accent);
+}
+
+/* Scrolls only when the reason box is open (or the window is very small). */
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px clamp(12px, 2vw, 28px) 18px;
+  overflow-y: auto;
+  scroll-padding-bottom: 18px;
+}
+
+/* Exactly one screen tall: notice + card. On very short windows it stops
+   shrinking at min-height and the body scrolls instead. */
+.stage {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 1100px;
+  height: 100%;
+  min-height: 440px;
+}
+
+.notice {
+  flex: none;
+  width: 100%;
+  padding: 6px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* ---------- Queue: the current card on a stack of the ones still waiting ---------- */
+
+.stack {
+  position: relative;
+  /* Keeps the stacked cards' z-index local, so the back card isn't hidden behind the workspace. */
+  isolation: isolate;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+/* Edges of the cards behind the current one, peeking out underneath. */
+.stackOne {
+  margin-bottom: 8px;
+}
+
+.stackTwo {
+  margin-bottom: 16px;
+}
+
+.stackOne::before,
+.stackTwo::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  pointer-events: none;
+}
+
+.stackOne::before {
+  margin: 0 18px;
+  transform: translateY(8px);
+  opacity: 0.85;
+}
+
+.stackTwo::after {
+  margin: 0 36px;
+  transform: translateY(16px);
+  opacity: 0.6;
+  z-index: -1;
+}
+
+.stack::before {
+  z-index: 0;
+}
+
+.card {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px clamp(12px, 1.6vw, 24px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  animation: cardIn 280ms ease-out;
+}
+
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateX(56px) rotate(1deg) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
+}
+
+.card > * {
+  width: 100%;
+  max-width: 980px;
+}
+
+.transcription {
+  flex: none;
+  text-align: center;
+}
+
+.transcriptionLabel {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.transcriptionText {
+  margin: 2px 0 0;
+  font-size: clamp(15px, 0.8vw + 8px, 20px);
+  font-weight: 600;
+  line-height: 1.4;
+  user-select: text;
+  /* A very long sentence scrolls inside its box instead of pushing the buttons off screen. */
+  max-height: 5.6em;
+  overflow-y: auto;
+}
+
+/* Takes all the height the transcription, controls and buttons leave over. */
+.videoBox {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 140px;
+  background: #000;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+.actions {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.validButton,
+.invalidButton {
+  flex: 1 1 220px;
+  max-width: 340px;
+  min-height: 52px;
+  padding: 10px 20px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.validButton {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.invalidButton {
+  background: transparent;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.validButton:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.invalidButton:hover:not(:disabled),
+.invalidButtonActive {
+  background: var(--danger);
+  color: #fff;
+}
+
+.validButton:disabled,
+.invalidButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.validButton:focus-visible,
+.invalidButton:focus-visible,
+.primaryButton:focus-visible,
+.secondaryButton:focus-visible,
+.closeButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.actionError {
+  flex: none;
+  margin: 0;
+  color: var(--danger);
+  font-size: 14px;
+  text-align: center;
+}
+
+.decided {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+}
+
+.decidedValid {
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.decidedInvalid {
+  font-weight: 800;
+  color: var(--danger);
+}
+
+.decidedReason {
+  max-width: 720px;
+  max-height: 4.5em;
+  overflow-y: auto;
+  margin: 0;
+  color: var(--text-muted);
+  text-align: center;
+  white-space: pre-wrap;
+}
+
+.centerState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 48px 16px;
+  text-align: center;
+}
+
+.doneTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.stateText {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.errorText {
+  margin: 0;
+  font-size: 14px;
+  color: var(--danger);
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.primaryButton,
+.secondaryButton,
+.dangerButton {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primaryButton {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.secondaryButton {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+}
+
+.dangerButton {
+  border: 1px solid var(--danger);
+  background: var(--danger);
+  color: #fff;
+}
+
+.primaryButton:disabled,
+.secondaryButton:disabled,
+.dangerButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ---------- NOT VALID reason (below the card) ---------- */
+
+.reasonPanel {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 1100px;
+  margin-top: 18px;
+  padding: 16px 20px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  background: var(--surface);
+  animation: reasonIn 200ms ease-out;
+}
+
+@keyframes reasonIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reasonPanel {
+    animation: none;
+  }
+}
+
+.reasonTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--danger);
+}
+
+.label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.textarea {
+  width: 100%;
+  min-height: 120px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+
+.textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.textarea[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.hintRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.fieldError {
+  color: var(--danger);
+}
+
+.reasonFooter {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 600px) {
+  /* Side by side even on phones, so both stay visible without scrolling. */
+  .validButton,
+  .invalidButton {
+    flex-basis: 0;
+    max-width: none;
+    font-size: 15px;
+  }
+}

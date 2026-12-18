@@ -31,3 +31,31 @@ export interface UpdateAnnotatorPayload {
 export interface ResetPasswordPayload {
   new_password: string;
 }
+
+// Which kind of account these screens manage. Annotator and Validator accounts
+// have the same shape and the same CRUD endpoints under different paths
+// (routers/annotators.py, routers/validators.py), so one set of components
+// serves both. Defaults to Annotator everywhere.
+export interface AccountKind {
+  /** API collection path, e.g. "/annotators". */
+  basePath: string;
+  /** Lower-case labels used in the UI text. */
+  singular: string;
+  plural: string;
+  /** The role the backend gives new accounts. */
+  roleName: string;
+}
+
+export const ANNOTATOR_KIND: AccountKind = {
+  basePath: "/annotators",
+  singular: "annotator",
+  plural: "annotators",
+  roleName: "Annotator",
+};
+
+export const VALIDATOR_KIND: AccountKind = {
+  basePath: "/validators",
+  singular: "validator",
+  plural: "validators",
+  roleName: "Validator",
+};

@@ -14,11 +14,24 @@
 // That endpoint needs the "ReadDataset" permission. Adding notes, tags and
 // translations needs "AnnotateVideo" (the API answers 403 otherwise).
 //
-//   readOnly  - notes, tags and translations are shown but cannot be added
-//               (used on the Submitted page).
+//   readOnly    - notes, tags and translations are shown but cannot be added
+//                 (used on the Submitted page).
+//   singleVideo - show only the target video: no other takes of the sentence
+//                 and no other camera angles (used on the Assigned page).
+//
+// What is shown depends on the logged-in user's role (lib/roles.ts):
+//   - SuperAdmin, Admin, RecorderAdmin, Researcher (and any other role): the
+//     full workspace -- Valid/Invalid take badge, session badge, signer, take
+//     number, technical details and the Take / Signer / Session / Job cards.
+//   - Annotator: only the transcription, the assigned video with its playback
+//     controls, and the notes / tags / translations workspace.
+// Only the presentation changes; the data is loaded and saved exactly as before.
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import styles from "./AnnotationReviewModal.module.css";
+import PlaybackBar from "./PlaybackBar";
+import { useAuth } from "@/lib/auth-context";
+import { videoDetailVisibility, type VideoDetailVisibility } from "@/lib/roles";
 import {
   searchTakeVideos,
   takeVideoUrl,
@@ -35,8 +48,6 @@ import {
   type Translation,
   type TranslationKey,
 } from "@/lib/api";
-
-const PLAYBACK_RATES = [0.25, 0.5, 0.75, 1, 1.5];
 
 function displayJobId(jobId: string): string {
   return `JOB-${jobId.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
@@ -126,12 +137,15 @@ export type ReviewTarget = { transcription_id: string; video_id: string };
 export default function AnnotationReviewModal({
   target,
   readOnly = false,
+  singleVideo = false,
   extraBadges,
   onClose,
 }: {
   target: ReviewTarget;
   /** Show notes, tags and translations without the option to add any. */
   readOnly?: boolean;
+  /** Show only the target video, not the sentence's other takes and angles. */
+  singleVideo?: boolean;
   /** Shown next to the take badges in the header, e.g. the annotation task's status. */
   extraBadges?: ReactNode;
   onClose: () => void;
@@ -139,6 +153,11 @@ export default function AnnotationReviewModal({
   const [group, setGroup] = useState<TranscriptionGroup | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeId, setActiveId] = useState(target.video_id);
+
+  // What this user's role gets to see (the role comes from the auth session).
+  const { user } = useAuth();
+  const visibility = useMemo(() => videoDetailVisibility(user?.role), [user?.role]);
+  const onlyTarget = singleVideo || !visibility.otherTakesAndAngles;
 
   useEffect(() => {
     let cancelled = false;
@@ -163,13 +182,17 @@ export default function AnnotationReviewModal({
     };
   }, [target.transcription_id, target.video_id]);
 
-  const entries = useMemo(() => (group ? flatten([group]) : []), [group]);
+  const allEntries = useMemo(() => (group ? flatten([group]) : []), [group]);
+  const entries = useMemo(
+    () => (onlyTarget ? allEntries.filter((e) => e.video.video_id === target.video_id) : allEntries),
+    [allEntries, onlyTarget, target.video_id],
+  );
   const entry = entries.find((e) => e.video.video_id === activeId);
 
   // Tags already used on this sentence's videos, most common first: one-click suggestions.
   const tagSuggestions = useMemo(() => {
     const counts = new Map<string, { name: string; n: number }>();
-    for (const e of entries) {
+    for (const e of allEntries) {
       for (const t of e.video.tags) {
         const k = t.name.toLowerCase();
         const cur = counts.get(k);
@@ -178,7 +201,7 @@ export default function AnnotationReviewModal({
       }
     }
     return [...counts.values()].sort((a, b) => b.n - a.n).map((c) => c.name);
-  }, [entries]);
+  }, [allEntries]);
 
   // While loading (or after an error) the workspace isn't mounted, so Esc is handled here.
   useEffect(() => {
@@ -244,6 +267,8 @@ export default function AnnotationReviewModal({
       list={entries}
       tagSuggestions={tagSuggestions}
       readOnly={readOnly}
+      onlyTarget={onlyTarget}
+      visibility={visibility}
       extraBadges={extraBadges}
       onSelect={setActiveId}
       onVideoChange={updateVideo}
@@ -293,6 +318,8 @@ function ReviewModal({
   list,
   tagSuggestions,
   readOnly,
+  onlyTarget,
+  visibility: show,
   extraBadges,
   onSelect,
   onVideoChange,
@@ -303,6 +330,10 @@ function ReviewModal({
   list: Entry[];
   tagSuggestions: string[];
   readOnly: boolean;
+  /** Only the target video: no other angles of the take either. */
+  onlyTarget: boolean;
+  /** What the logged-in user's role sees (lib/roles.ts). */
+  visibility: VideoDetailVisibility;
   extraBadges?: ReactNode;
   onSelect: (videoId: string) => void;
   onVideoChange: (videoId: string, change: VideoChange) => void;
@@ -316,6 +347,9 @@ function ReviewModal({
   const [rate, setRate] = useState(1);
   const [loop, setLoop] = useState(false);
   const playerRef = useRef<HTMLDivElement>(null);
+
+  // The camera angles offered for this take.
+  const angleVideos = onlyTarget ? take.videos.filter((v) => v.video_id === activeVideo.video_id) : take.videos;
 
   const index = list.findIndex((e) => e.video.video_id === activeVideo.video_id);
   const prev = index > 0 ? list[index - 1] : undefined;
@@ -331,6 +365,8 @@ function ReviewModal({
     playerRef.current?.querySelectorAll("video").forEach(applyPlayback);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rate, loop, mode, take.take_id, activeVideo.video_id]);
+
+  const showAllAngles = mode === "all" && angleVideos.length > 1;
 
   function playerVideos(): HTMLVideoElement[] {
     return Array.from(playerRef.current?.querySelectorAll("video") ?? []);
@@ -407,18 +443,23 @@ function ReviewModal({
       >
         <header className={styles.modalHeader}>
           <div className={styles.modalHeaderMain}>
+            {!show.internalIds && <div className={styles.transcriptionLabel}>Transcription</div>}
             <div className={styles.sentence}>{transcription.text}</div>
             <div className={styles.badgesRow}>
-              <span className={styles.takeTitle}>Take {take.take_number}</span>
-              <span className={`${styles.badge} ${take.is_valid ? styles.badgeValid : styles.badgeInvalid}`}>
-                {take.is_valid ? "Valid" : "Invalid"}
-              </span>
-              <SessionBadge take={take} />
-              <span className={styles.takeMeta}>{take.signer.name}</span>
+              {show.internalIds && <span className={styles.takeTitle}>Take {take.take_number}</span>}
+              {show.takeValidity && (
+                <span className={`${styles.badge} ${take.is_valid ? styles.badgeValid : styles.badgeInvalid}`}>
+                  {take.is_valid ? "Valid" : "Invalid"}
+                </span>
+              )}
+              {show.sessionBadge && <SessionBadge take={take} />}
+              {show.signer && <span className={styles.takeMeta}>{take.signer.name}</span>}
               {extraBadges}
             </div>
           </div>
           <div className={styles.modalNav}>
+            {(show.otherTakesAndAngles || list.length > 1) && (
+              <>
             <button
               type="button"
               className={styles.navButton}
@@ -440,6 +481,8 @@ function ReviewModal({
             >
               →
             </button>
+              </>
+            )}
             <button type="button" className={styles.closeButton} onClick={onClose} aria-label="Close" title="Close (Esc)">
               ✕
             </button>
@@ -448,9 +491,10 @@ function ReviewModal({
 
         <div className={styles.modalBody}>
           <div className={styles.playerCol}>
+            {(show.technicalMeta || angleVideos.length > 1) && (
             <div className={styles.playerToolbar}>
               <div className={styles.angleTabs}>
-                {take.videos.map((v) => (
+                {angleVideos.map((v) => (
                   <button
                     key={v.video_id}
                     type="button"
@@ -462,7 +506,7 @@ function ReviewModal({
                   </button>
                 ))}
               </div>
-              {take.videos.length > 1 && (
+              {angleVideos.length > 1 && (
                 <div className={styles.modeToggle}>
                   <button
                     type="button"
@@ -481,9 +525,10 @@ function ReviewModal({
                 </div>
               )}
             </div>
+            )}
 
             <div ref={playerRef}>
-              {mode === "single" || take.videos.length < 2 ? (
+              {!showAllAngles ? (
                 <video
                   key={activeVideo.video_id}
                   className={styles.video}
@@ -500,7 +545,7 @@ function ReviewModal({
                 />
               ) : (
                 <div className={styles.angleGrid}>
-                  {take.videos.map((v) => (
+                  {angleVideos.map((v) => (
                     <div
                       key={v.video_id}
                       className={`${styles.gridCell} ${v.video_id === activeVideo.video_id ? styles.gridCellActive : ""}`}
@@ -526,43 +571,26 @@ function ReviewModal({
               )}
             </div>
 
-            <div className={styles.playbackBar}>
-              <button type="button" className={styles.playButton} onClick={togglePlay} title="Play / pause (Space)">
-                ⏯ {mode === "all" ? "Play / pause all" : "Play / pause"}
-              </button>
-              <button type="button" className={styles.rateButton} onClick={restart}>
-                ↺ Restart
-              </button>
-              <span className={styles.barDivider} />
-              <span className={styles.barLabel}>Speed</span>
-              {PLAYBACK_RATES.map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  className={`${styles.rateButton} ${rate === r ? styles.rateButtonActive : ""}`}
-                  onClick={() => setRate(r)}
-                >
-                  {r}×
-                </button>
-              ))}
-              <span className={styles.barDivider} />
-              <button
-                type="button"
-                className={`${styles.rateButton} ${loop ? styles.rateButtonActive : ""}`}
-                aria-pressed={loop}
-                onClick={() => setLoop((l) => !l)}
-              >
-                ⟳ Loop
-              </button>
-            </div>
+            <PlaybackBar
+              rate={rate}
+              loop={loop}
+              playLabel={showAllAngles ? "Play / pause all" : "Play / pause"}
+              onTogglePlay={togglePlay}
+              onRestart={restart}
+              onRateChange={setRate}
+              onLoopChange={setLoop}
+            />
 
+            {show.technicalMeta && (
             <p className={styles.videoMeta}>
               {formatDuration(activeVideo.duration_seconds)}
               {activeVideo.resolution ? ` · ${activeVideo.resolution}` : ""}
               {activeVideo.fps ? ` · ${activeVideo.fps} fps` : ""}
               {cameraText ? ` · ${cameraText}` : ""}
             </p>
+            )}
 
+            {show.detailCards && (
             <div className={styles.cards}>
               <DetailCard
                 title="Take"
@@ -616,8 +644,10 @@ function ReviewModal({
                 ]}
               />
             </div>
+            )}
           </div>
 
+          {show.annotationWorkspace && (
           <div className={styles.sideCol}>
             {/* key: switching video starts a fresh panel for that video */}
             <AnnotationPanel
@@ -630,6 +660,7 @@ function ReviewModal({
               onTranslationAdded={(translation) => onTranslationAdded(activeVideo.video_id, translation)}
             />
           </div>
+          )}
         </div>
       </div>
     </div>

@@ -3,18 +3,21 @@
 import { useState, type FormEvent } from "react";
 import styles from "../admins/page.module.css";
 import { apiFetch, ApiError } from "../admins/api";
-import type { Annotator, UpdateAnnotatorPayload } from "./types";
+import { ANNOTATOR_KIND, type AccountKind, type Annotator, type UpdateAnnotatorPayload } from "./types";
 
 interface EditAnnotatorModalProps {
   annotator: Annotator;
   onClose: () => void;
   onUpdated: (annotator: Annotator) => void;
+  /** Annotator (default) or Validator accounts. */
+  kind?: AccountKind;
 }
 
 export default function EditAnnotatorModal({
   annotator,
   onClose,
   onUpdated,
+  kind = ANNOTATOR_KIND,
 }: EditAnnotatorModalProps) {
   const [name, setName] = useState(annotator.name);
   const [username, setUsername] = useState(annotator.username);
@@ -40,14 +43,14 @@ export default function EditAnnotatorModal({
     };
 
     try {
-      const updated = await apiFetch<Annotator>(`/annotators/${annotator.user_id}`, {
+      const updated = await apiFetch<Annotator>(`${kind.basePath}/${annotator.user_id}`, {
         method: "PUT",
         body: JSON.stringify(payload),
       });
       onUpdated(updated);
     } catch (err) {
       setError(
-        err instanceof ApiError ? err.message : "Couldn't update this annotator."
+        err instanceof ApiError ? err.message : `Couldn't update this ${kind.singular}.`
       );
     } finally {
       setSubmitting(false);
@@ -67,7 +70,7 @@ export default function EditAnnotatorModal({
       <div className={styles.modal}>
         <div className={styles.modalHeader}>
           <h3 id="edit-annotator-title" className={styles.modalTitle}>
-            Edit annotator
+            Edit {kind.singular}
           </h3>
           <button
             type="button"

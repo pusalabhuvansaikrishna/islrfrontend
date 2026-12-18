@@ -27,17 +27,24 @@ const ANNOTATION_JOBS_ROLES = ["SuperAdmin", "Admin", "RecorderAdmin"];
 // Roles that can see the "Assigned" annotation tasks.
 const ASSIGNED_ANNOTATION_ROLES = ["Annotator"];
 
-// Roles that only get the "Assigned" annotation item and nothing else.
+// Roles that only get their own work list and nothing else.
 const ANNOTATOR_ONLY_ROLES = ["Annotator"];
+const VALIDATOR_ONLY_ROLES = ["Validator"];
+const SINGLE_TASK_ROLES = [...ANNOTATOR_ONLY_ROLES, ...VALIDATOR_ONLY_ROLES];
 
-// Where annotators land instead of the main dashboard.
+// Where these roles land instead of the main dashboard.
 const ANNOTATOR_HOME = "/dashboard/annotations/assigned";
+const VALIDATOR_HOME = "/dashboard/validations/assigned";
+const ROLE_HOME: Record<string, string> = { Annotator: ANNOTATOR_HOME, Validator: VALIDATOR_HOME };
 
-// Visible to every role, except Annotator (who only sees "Assigned").
+// Roles that manage the validation workflow (Submitted Validations, Validators).
+const VALIDATION_ADMIN_ROLES = ["SuperAdmin", "Admin", "RecorderAdmin"];
+
+// Visible to every role, except Annotator and Validator (who only see their own list).
 const GENERAL_ITEMS: NavItem[] = [
-  { label: "Dashboard", href: "/dashboard", icon: DashboardIcon, hiddenForRoles: ANNOTATOR_ONLY_ROLES },
-  { label: "Assigned Sessions", href: "/dashboard/assigned-sessions", icon: AssignedSessionsIcon, hiddenForRoles: ANNOTATOR_ONLY_ROLES },
-  { label: "Settings", href: "/dashboard/settings", icon: SettingsIcon, hiddenForRoles: ANNOTATOR_ONLY_ROLES },
+  { label: "Dashboard", href: "/dashboard", icon: DashboardIcon, hiddenForRoles: SINGLE_TASK_ROLES },
+  { label: "Assigned Sessions", href: "/dashboard/assigned-sessions", icon: AssignedSessionsIcon, hiddenForRoles: SINGLE_TASK_ROLES },
+  { label: "Settings", href: "/dashboard/settings", icon: SettingsIcon, hiddenForRoles: SINGLE_TASK_ROLES },
 ];
 
 // "Annotations" group: the logged-in user's own views.
@@ -51,6 +58,18 @@ const ANNOTATION_ITEMS: NavItem[] = [
 // "Annotation Management" group: SuperAdmin, Admin and RecorderAdmin only.
 const ANNOTATION_MANAGEMENT_ITEMS: NavItem[] = [
   { label: "All Annotation Jobs", href: "/dashboard/annotations/all", icon: AnnotationJobsIcon },
+];
+
+// "Validations" group: the Validator's own list.
+const VALIDATION_ITEMS: NavItem[] = [
+  { label: "My Validations", href: VALIDATOR_HOME, icon: ValidateIcon, roles: VALIDATOR_ONLY_ROLES },
+];
+
+// "Validation Management" group: SuperAdmin, Admin and RecorderAdmin only.
+// Kept apart from Annotation Management: validation submissions are a separate list.
+const VALIDATION_MANAGEMENT_ITEMS: NavItem[] = [
+  { label: "Submitted Validations", href: "/dashboard/validations/submitted", icon: ValidationQueueIcon },
+  { label: "Validators", href: "/dashboard/validators", icon: ValidatorIcon },
 ];
 
 // Visible to SuperAdmin and RecorderAdmin only.
@@ -84,12 +103,13 @@ export default function Sidebar({ role }: { role: string }) {
   const pathname = usePathname();
   const router = useRouter();
 
-  // Annotators don't get the main dashboard: after login (or any visit to
-  // /dashboard) send them straight to their Assigned page. `replace` keeps the
-  // Back button from bouncing them between the two.
+  // Annotators and Validators don't get the main dashboard: after login (or
+  // any visit to /dashboard) send them straight to their own list. `replace`
+  // keeps the Back button from bouncing them between the two.
   useEffect(() => {
-    if (ANNOTATOR_ONLY_ROLES.includes(role) && pathname === "/dashboard") {
-      router.replace(ANNOTATOR_HOME);
+    const home = ROLE_HOME[role];
+    if (home && pathname === "/dashboard") {
+      router.replace(home);
     }
   }, [role, pathname, router]);
 
@@ -97,11 +117,13 @@ export default function Sidebar({ role }: { role: string }) {
   const canSeeRecorderSection = RECORDER_SECTION_ROLES.includes(role);
   const canSeeVideosSection = VIDEOS_SECTION_ROLES.includes(role);
   const canSeeAnnotationJobs = ANNOTATION_JOBS_ROLES.includes(role);
+  const canManageValidations = VALIDATION_ADMIN_ROLES.includes(role);
   const isVisible = (item: NavItem) =>
     (!item.roles || item.roles.includes(role)) &&
     !(item.hiddenForRoles && item.hiddenForRoles.includes(role));
   const generalItems = GENERAL_ITEMS.filter(isVisible);
   const annotationItems = ANNOTATION_ITEMS.filter(isVisible);
+  const validationItems = VALIDATION_ITEMS.filter(isVisible);
   const restrictedItems = RESTRICTED_ITEMS.filter(isVisible);
 
   return (
@@ -122,6 +144,22 @@ export default function Sidebar({ role }: { role: string }) {
           <div className={styles.divider} role="separator" />
           <p className={styles.groupLabel}>Annotation Management</p>
           <NavList items={ANNOTATION_MANAGEMENT_ITEMS} pathname={pathname} />
+        </>
+      )}
+
+      {validationItems.length > 0 && (
+        <>
+          {(generalItems.length > 0 || annotationItems.length > 0) && <div className={styles.divider} role="separator" />}
+          <p className={styles.groupLabel}>Validations</p>
+          <NavList items={validationItems} pathname={pathname} />
+        </>
+      )}
+
+      {canManageValidations && (
+        <>
+          <div className={styles.divider} role="separator" />
+          <p className={styles.groupLabel}>Validation Management</p>
+          <NavList items={VALIDATION_MANAGEMENT_ITEMS} pathname={pathname} />
         </>
       )}
 
@@ -214,6 +252,38 @@ function AnnotationJobsIcon({ className }: IconProps) {
       <path d="M10 2.5l7.5 3.8L10 10 2.5 6.3 10 2.5z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
       <path d="M2.5 10L10 13.7 17.5 10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M2.5 13.7L10 17.5l7.5-3.8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// Circle with a check — videos waiting for my validation decision
+function ValidateIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" className={className} aria-hidden="true">
+      <circle cx="10" cy="10" r="7.5" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M6.8 10.2l2.2 2.2 4.2-4.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// Inbox tray with a check — videos submitted for validation
+function ValidationQueueIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" className={className} aria-hidden="true">
+      <path d="M2.5 11.5l2-7h11l2 7v4a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5v-4z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M2.5 11.5h4l1 2h5l1-2h4" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M7.8 8l1.6 1.6 2.8-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// Person with a check — validator accounts
+function ValidatorIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" className={className} aria-hidden="true">
+      <circle cx="8" cy="6.5" r="2.7" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M2.8 16.5c0-2.8 2.3-4.5 5.2-4.5 1.2 0 2.3.3 3.2.8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M12.6 14.2l1.6 1.6 3-3.3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { downloadVideosZip } from "@/lib/api";
 import { MAX_BULK_VIDEOS, type FilterSelection } from "./useVideoSelection";
 import styles from "./BulkDownload.module.css";
+import { AnnotateIcon, ValidateIcon } from "./ActionIcons";
 
 export type BulkMessage = { kind: "ok" | "error"; text: string };
 
@@ -17,6 +18,10 @@ type Props = {
   onSubmitForAnnotation: () => void;
   /** True while the bulk submit request is in flight. */
   submitBusy: boolean;
+  /** Raise a validation task for every selected video. */
+  onSubmitForValidation: () => void;
+  /** True while the bulk validation request is in flight. */
+  validationBusy: boolean;
   /** Result of the last bulk submit; stays visible even after the selection is cleared. */
   message: BulkMessage | null;
   onDismissMessage: () => void;
@@ -28,6 +33,8 @@ export default function BulkDownloadBar({
   onClear,
   onSubmitForAnnotation,
   submitBusy,
+  onSubmitForValidation,
+  validationBusy,
   message,
   onDismissMessage,
 }: Props) {
@@ -54,7 +61,7 @@ export default function BulkDownloadBar({
   }
 
   const atLimit = !matching && videoIds.length >= MAX_BULK_VIDEOS;
-  const anyBusy = busy || submitBusy;
+  const anyBusy = busy || submitBusy || validationBusy;
 
   return (
     <div className={styles.bar} role="region" aria-label="Bulk actions">
@@ -88,8 +95,18 @@ export default function BulkDownloadBar({
               disabled={anyBusy}
               title="Raise an annotation task for every selected video"
             >
-              {submitBusy ? <span className={styles.barSpinner} aria-hidden="true" /> : null}
+              {submitBusy ? <span className={styles.barSpinner} aria-hidden="true" /> : <AnnotateIcon />}
               {submitBusy ? "Submitting…" : "Submit for annotation"}
+            </button>
+            <button
+              type="button"
+              className={`${styles.barSubmit} ${styles.barValidate}`}
+              onClick={onSubmitForValidation}
+              disabled={anyBusy}
+              title="Raise a validation task for every selected video"
+            >
+              {validationBusy ? <span className={styles.barSpinner} aria-hidden="true" /> : <ValidateIcon />}
+              {validationBusy ? "Submitting…" : "Submit for validation"}
             </button>
             <button type="button" className={styles.barDownload} onClick={handleDownload} disabled={anyBusy}>
               {busy ? <span className={styles.barSpinner} aria-hidden="true" /> : null}

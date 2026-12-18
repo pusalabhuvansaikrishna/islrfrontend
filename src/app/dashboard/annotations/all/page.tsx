@@ -13,6 +13,8 @@
 //   PATCH /annotation-jobs/{id}/assign       (ApproveAnnotations + admin role)
 //   POST  /annotation-jobs/bulk-assign       (ApproveAnnotations + admin role)
 //   PATCH /annotation-jobs/{id}/reject       (ApproveAnnotations + admin role)
+//   POST  /validation-tasks                  (SubmitforValidation) "Send to validation"
+//                                            on a completed task's video
 //
 // Click a row's thumbnail to open the review workspace, where notes, tags and
 // translations can be added (needs "AnnotateVideo").
@@ -26,6 +28,7 @@ import {
   assignAnnotationJob,
   assignAnnotationJobsBulk,
   rejectAnnotationJob,
+  submitVideoForValidation,
   takeVideoUrl,
   ApiError,
   type JobStatus,
@@ -146,6 +149,9 @@ export default function AllAnnotationsPage() {
 
   // A short confirmation shown above the list after an assign / reject.
   const [notice, setNotice] = useState<string | null>(null);
+  // Videos being / already sent to validation from this page (by job id).
+  const [sendingId, setSendingId] = useState<string | null>(null);
+  const [sentIds, setSentIds] = useState<Set<string>>(() => new Set());
 
   // Debounce the search box into searchTerm (and go back to page 1).
   useEffect(() => {
@@ -222,6 +228,27 @@ export default function AllAnnotationsPage() {
     replaceItems([updated]);
     setRejectTarget(null);
     setNotice(`${displayJobId(updated.job_id)} was rejected.`);
+  }
+
+  // ---- Send to validation ----
+
+  /** Submits a completed task's video for validation (Submitted Validations page). */
+  async function sendToValidation(item: AnnotationJobListItem) {
+    if (sendingId) return;
+    setSendingId(item.job_id);
+    try {
+      await submitVideoForValidation(item.video_id);
+      setSentIds((prev) => new Set(prev).add(item.job_id));
+      setNotice("Video sent to validation. Assign it to a validator from Submitted Validations.");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        // Already waiting for a validator: nothing more to do for this row.
+        setSentIds((prev) => new Set(prev).add(item.job_id));
+      }
+      setNotice(errorMessage(err, "Couldn't send this video to validation."));
+    } finally {
+      setSendingId(null);
+    }
   }
 
   // ---- Single assign ----
@@ -384,6 +411,8 @@ export default function AllAnnotationsPage() {
                 onPreview={() => setPreview(item)}
                 onAssign={() => setAssignTarget(item)}
                 onReject={() => setRejectTarget(item)}
+                sendState={sentIds.has(item.job_id) ? "sent" : sendingId === item.job_id ? "sending" : "idle"}
+                onSendToValidation={() => sendToValidation(item)}
               />
             ))}
           </ul>
@@ -518,6 +547,8 @@ function JobRow({
   onPreview,
   onAssign,
   onReject,
+  sendState,
+  onSendToValidation,
 }: {
   item: AnnotationJobListItem;
   selected: boolean;
@@ -525,6 +556,9 @@ function JobRow({
   onPreview: () => void;
   onAssign: () => void;
   onReject: () => void;
+  /** "Send to validation" progress for this row (completed tasks only). */
+  sendState: "idle" | "sending" | "sent";
+  onSendToValidation: () => void;
 }) {
   const open = canAssign(item.status);
 
@@ -595,6 +629,19 @@ function JobRow({
                 Reject
               </button>
             )}
+          </div>
+        )}
+
+        {item.status === "COMPLETED" && (
+          <div className={styles.rowActions}>
+            <button
+              type="button"
+              className={styles.primaryButtonSmall}
+              onClick={onSendToValidation}
+              disabled={sendState !== "idle"}
+            >
+              {sendState === "sent" ? "Sent to validation" : sendState === "sending" ? "Sending…" : "Send to validation"}
+            </button>
           </div>
         )}
       </div>

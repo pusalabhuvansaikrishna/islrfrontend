@@ -806,6 +806,19 @@ export type TakeVideo = {
   translations: Translation[];
   /** The video's latest annotation request, or null if it was never submitted. */
   annotation?: VideoAnnotationStatus | null;
+  /** The video's latest validation task, or null if it was never submitted. */
+  validation?: VideoValidationStatus | null;
+};
+
+/** Latest validation task raised for a video (see submitVideoForValidation). */
+export type VideoValidationStatus = {
+  task_id: string;
+  status: ValidationStatus;
+  created_at: string;
+  submitted_by_name: string;
+  assigned_to_name: string | null;
+  decided_at: string | null;
+  invalid_reason: string | null;
 };
 
 /** Latest annotation request raised for a video (see submitVideoForAnnotation). */
@@ -917,6 +930,8 @@ export async function searchTakeVideos(
     /** Only sentences from this CSV file (= Record job). See listVideoJobs. */
     jobId?: string;
     signerId?: string;
+    /** Only videos with this Validator status (takes without one are left out). */
+    validatorStatus?: ValidatorStatusFilter;
     skip?: number;
     limit?: number;
   } = {}
@@ -928,6 +943,7 @@ export async function searchTakeVideos(
       is_valid: params.isValid === undefined ? undefined : String(params.isValid),
       job_id: params.jobId,
       signer_id: params.signerId,
+      validator_status: params.validatorStatus,
       skip: params.skip,
       limit: params.limit,
     })}`
@@ -952,7 +968,12 @@ export type VideoFilters = {
   job_id?: string;
   transcription_id?: string;
   signer_id?: string;
+  /** Status of each video's latest validation task; "none" = never submitted. */
+  validator_status?: ValidatorStatusFilter;
 };
+
+/** "Validator status" filter on the Videos page (see VideoFilters). */
+export type ValidatorStatusFilter = "valid" | "invalid" | "pending" | "none";
 
 /**
  * What a bulk action applies to: videos ticked one by one (max 100), or
@@ -987,6 +1008,7 @@ export async function getVideoCount(filters: VideoFilters = {}): Promise<VideoCo
       job_id: filters.job_id,
       transcription_id: filters.transcription_id,
       signer_id: filters.signer_id,
+      validator_status: filters.validator_status,
     })}`
   );
 }
@@ -1560,5 +1582,276 @@ export async function changePassword(data: {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
+  });
+}
+
+// ---------------- Video validation (routers/validation_tasks.py) ----------------
+//
+// A video is submitted for validation, an admin assigns it to a Validator, and
+// the Validator answers VALID, or INVALID with a mandatory reason. Statuses:
+//   PENDING_ASSIGNMENT -> ASSIGNED -> VALIDATED | REJECTED
+// Separate from annotation jobs (JobStatus) and from a take's is_valid flag.
+
+export type ValidationStatus = "PENDING_ASSIGNMENT" | "ASSIGNED" | "VALIDATED" | "REJECTED";
+export type ValidationDecision = "VALID" | "INVALID";
+
+/** A task as the assigned Validator sees it (no annotator / submitter details). */
+export type ValidatorTask = {
+  task_id: string;
+  status: ValidationStatus;
+  submitted_at: string;
+  assigned_at: string | null;
+  video_id: string;
+  angle: ViewAngle;
+  duration_seconds: number | null;
+  resolution: string | null;
+  fps: number | null;
+  /** /validator/tasks/{task_id}/video -- prefix with BASE_URL (see takeVideoUrl). */
+  stream_url: string;
+  take_number: number;
+  row_number: number | null;
+  /** The transcription the video was recorded for. */
+  sentence: string;
+  decision: ValidationDecision | null;
+  decided_at: string | null;
+  invalid_reason: string | null;
+};
+
+export type ValidatorTaskList = { total: number; items: ValidatorTask[] };
+export type ValidatorSummary = { assigned: number; validated: number; rejected: number; total: number };
+
+type ValidationSort = "submitted_at" | "assigned_at" | "decided_at" | "status";
+
+/**
+ * Tasks assigned to the logged-in Validator. Backend: GET /validator/tasks
+ * (permission ValidateVideo; scoped to the caller by the server).
+ */
+export async function listMyValidationTasks(
+  params: {
+    status?: ValidationStatus;
+    q?: string;
+    sort_by?: ValidationSort;
+    order?: "asc" | "desc";
+    skip?: number;
+    limit?: number;
+  } = {}
+): Promise<ValidatorTaskList> {
+  return apiFetch<ValidatorTaskList>(`/validator/tasks${toQueryString(params)}`);
+}
+
+export async function getMyValidationSummary(): Promise<ValidatorSummary> {
+  return apiFetch<ValidatorSummary>("/validator/tasks/summary");
+}
+
+/** 404 when the task isn't (or no longer) assigned to the caller. */
+export async function getMyValidationTask(taskId: string): Promise<ValidatorTask> {
+  return apiFetch<ValidatorTask>(`/validator/tasks/${taskId}`);
+}
+
+/**
+ * Records the decision. INVALID needs a non-blank reason (422 otherwise);
+ * 409 if the task was already decided; 404 if it isn't assigned to the caller.
+ */
+export async function decideValidationTask(
+  taskId: string,
+  decision: ValidationDecision,
+  reason?: string | null
+): Promise<ValidatorTask> {
+  return apiFetch<ValidatorTask>(`/validator/tasks/${taskId}/decision`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(decision === "INVALID" ? { decision, reason } : { decision }),
+  });
+}
+
+// ---- Admin side: "Submitted Validations" (SuperAdmin / Admin / RecorderAdmin + ApproveValidations) ----
+
+export type ValidationTask = {
+  task_id: string;
+  status: ValidationStatus;
+  submitted_at: string;
+  updated_at: string;
+  submission_notes: string | null;
+  video_id: string;
+  angle: ViewAngle;
+  duration_seconds: number | null;
+  resolution: string | null;
+  fps: number | null;
+  stream_url: string;
+  take_id: string;
+  take_number: number;
+  take_is_valid: boolean;
+  transcription_id: string;
+  row_number: number | null;
+  sentence: string;
+  source_job_id: string;
+  submitted_by_user_id: string;
+  submitted_by_name: string | null;
+  annotation_job_id: string | null;
+  annotated_by_user_id: string | null;
+  annotated_by_name: string | null;
+  assigned_to_user_id: string | null;
+  assigned_to_name: string | null;
+  assigned_by_user_id: string | null;
+  assigned_by_name: string | null;
+  assigned_at: string | null;
+  decision: ValidationDecision | null;
+  decided_by_user_id: string | null;
+  decided_by_name: string | null;
+  decided_at: string | null;
+  invalid_reason: string | null;
+};
+
+export type ValidationEvent = {
+  event_id: string;
+  event_type: "SUBMITTED" | "ASSIGNED" | "REASSIGNED" | "VALIDATED" | "REJECTED";
+  created_at: string;
+  actor_user_id: string;
+  actor_name: string | null;
+  from_validator_user_id: string | null;
+  from_validator_name: string | null;
+  to_validator_user_id: string | null;
+  to_validator_name: string | null;
+  reason: string | null;
+};
+
+export type ValidationTaskDetail = ValidationTask & { history: ValidationEvent[] };
+export type ValidationTaskList = { total: number; items: ValidationTask[] };
+export type ValidationCounts = Record<ValidationStatus, number> & { total: number };
+export type ValidatorOption = {
+  user_id: string;
+  name: string;
+  username: string;
+  email: string | null;
+  /** Tasks currently waiting for this Validator's decision. */
+  open_tasks: number;
+};
+
+export async function listValidationTasks(
+  params: {
+    status?: ValidationStatus;
+    assigned?: boolean;
+    validator_user_id?: string;
+    video_id?: string;
+    q?: string;
+    sort_by?: ValidationSort;
+    order?: "asc" | "desc";
+    skip?: number;
+    limit?: number;
+  } = {}
+): Promise<ValidationTaskList> {
+  return apiFetch<ValidationTaskList>(
+    `/validation-tasks${toQueryString({
+      ...params,
+      assigned: params.assigned === undefined ? undefined : String(params.assigned),
+    })}`
+  );
+}
+
+export async function getValidationCounts(): Promise<ValidationCounts> {
+  return apiFetch<ValidationCounts>("/validation-tasks/summary");
+}
+
+export async function getValidationTask(taskId: string): Promise<ValidationTaskDetail> {
+  return apiFetch<ValidationTaskDetail>(`/validation-tasks/${taskId}`);
+}
+
+/** Active Validators to assign to. Also needs the ListValidators permission. */
+export async function listValidatorOptions(params: { search?: string } = {}): Promise<ValidatorOption[]> {
+  return apiFetch<ValidatorOption[]>(`/validation-tasks/validators${toQueryString(params)}`);
+}
+
+/** First assignment; 409 if the task already has a Validator (use reassign). */
+export async function assignValidationTask(taskId: string, validatorUserId: string): Promise<ValidationTaskDetail> {
+  return apiFetch<ValidationTaskDetail>(`/validation-tasks/${taskId}/assign`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ validator_user_id: validatorUserId }),
+  });
+}
+
+/**
+ * Moves an ASSIGNED task to another Validator. `expectedValidatorUserId` is the
+ * Validator shown on screen; 409 if someone changed it in the meantime.
+ */
+export async function reassignValidationTask(
+  taskId: string,
+  validatorUserId: string,
+  expectedValidatorUserId: string,
+  note?: string | null
+): Promise<ValidationTaskDetail> {
+  return apiFetch<ValidationTaskDetail>(`/validation-tasks/${taskId}/reassign`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      validator_user_id: validatorUserId,
+      expected_validator_user_id: expectedValidatorUserId,
+      note: note || undefined,
+    }),
+  });
+}
+
+/** Submits one video (permission SubmitforValidation); 409 if it already has an open task. */
+export async function submitVideoForValidation(videoId: string, notes?: string | null): Promise<ValidationTask> {
+  return apiFetch<ValidationTask>("/validation-tasks", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ video_id: videoId, notes: notes || undefined }),
+  });
+}
+
+export type BulkValidationSubmitResult = {
+  /** Distinct videos received / matched. */
+  requested: number;
+  created: number;
+  /** Already waiting for assignment or a decision. */
+  skipped_open: number;
+  not_found: number;
+  items: {
+    video_id: string;
+    result: "created" | "skipped_open" | "not_found";
+    task_id: string | null;
+    status: ValidationStatus | null;
+  }[];
+};
+
+/**
+ * Submits several videos for validation in one request: the ticked ones
+ * (max 100) or, with `filters`, every video the Videos page filters match.
+ * Backend route: POST /validation-tasks/bulk (SubmitforValidation).
+ */
+export async function submitVideosForValidation(
+  target: BulkTarget,
+  notes?: string | null
+): Promise<BulkValidationSubmitResult> {
+  return apiFetch<BulkValidationSubmitResult>("/validation-tasks/bulk", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...bulkBody(target), notes: notes || undefined }),
+  });
+}
+
+export type BulkValidationAssignResult = {
+  assigned: number;
+  /** Already had a Validator (bulk assign never moves those; use reassign). */
+  skipped_already_assigned: number;
+  /** Already decided valid / not valid. */
+  skipped_decided: number;
+  /** The Validator annotated the video themselves. */
+  skipped_own_annotation: number;
+  not_found: number;
+  /** Every task that was found, in its new state. */
+  items: ValidationTask[];
+};
+
+/** Assigns up to 100 unassigned tasks to one Validator. POST /validation-tasks/bulk-assign. */
+export async function assignValidationTasksBulk(
+  taskIds: string[],
+  validatorUserId: string
+): Promise<BulkValidationAssignResult> {
+  return apiFetch<BulkValidationAssignResult>("/validation-tasks/bulk-assign", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ task_ids: taskIds, validator_user_id: validatorUserId }),
   });
 }

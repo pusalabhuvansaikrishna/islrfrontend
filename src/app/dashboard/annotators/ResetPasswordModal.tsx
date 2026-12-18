@@ -3,12 +3,14 @@
 import { useState, type FormEvent } from "react";
 import styles from "../admins/page.module.css";
 import { apiFetch, ApiError } from "../admins/api";
-import type { Annotator, ResetPasswordPayload } from "./types";
+import { ANNOTATOR_KIND, type AccountKind, type Annotator, type ResetPasswordPayload } from "./types";
 
 interface ResetPasswordModalProps {
   annotator: Annotator;
   onClose: () => void;
   onReset: () => void;
+  /** Annotator (default) or Validator accounts. */
+  kind?: AccountKind;
 }
 
 // Mirrors the backend's _validate_password_strength: 12+ chars, upper,
@@ -28,6 +30,7 @@ export default function ResetPasswordModal({
   annotator,
   onClose,
   onReset,
+  kind = ANNOTATOR_KIND,
 }: ResetPasswordModalProps) {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -50,7 +53,7 @@ export default function ResetPasswordModal({
 
     try {
       await apiFetch<{ detail: string }>(
-        `/annotators/${annotator.user_id}/reset-password`,
+        `${kind.basePath}/${annotator.user_id}/reset-password`,
         {
           method: "POST",
           body: JSON.stringify(payload),

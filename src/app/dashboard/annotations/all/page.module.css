@@ -544,6 +544,11 @@
   opacity: 0.85;
 }
 
+.primaryButtonSmall:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .primaryButton,
 .dangerButton {
   padding: 8px 16px;

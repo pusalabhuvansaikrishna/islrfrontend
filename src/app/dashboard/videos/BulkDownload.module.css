@@ -137,6 +137,18 @@
   color: var(--accent-contrast);
 }
 
+/* "Submit for validation": violet and softly filled (see .validateButton on the page). */
+.barValidate {
+  border-color: var(--validate);
+  background: var(--validate-soft);
+  color: var(--validate);
+}
+
+.barValidate:hover:not(:disabled) {
+  background: var(--validate);
+  color: var(--validate-contrast);
+}
+
 .barDownload {
   display: inline-flex;
   align-items: center;

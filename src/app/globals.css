@@ -8,6 +8,10 @@
   --accent: #0f7c74;
   --accent-contrast: #ffffff;
   --danger: #c4453a;
+  /* "Submit for validation" actions: violet, so they never look like the teal annotation ones. */
+  --validate: #6b46c1;
+  --validate-contrast: #ffffff;
+  --validate-soft: rgba(107, 70, 193, 0.1);
   --radius: 10px;
 }
 
@@ -21,6 +25,9 @@
   --accent: #4fd8c7;
   --accent-contrast: #06211d;
   --danger: #e5766c;
+  --validate: #b69cff;
+  --validate-contrast: #1a1033;
+  --validate-soft: rgba(182, 156, 255, 0.14);
 }
 
 * {

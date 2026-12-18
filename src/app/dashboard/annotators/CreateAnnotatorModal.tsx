@@ -3,11 +3,13 @@
 import { useState, type FormEvent } from "react";
 import styles from "../admins/page.module.css";
 import { apiFetch, ApiError } from "../admins/api";
-import type { Annotator, CreateAnnotatorPayload } from "./types";
+import { ANNOTATOR_KIND, type AccountKind, type Annotator, type CreateAnnotatorPayload } from "./types";
 
 interface CreateAnnotatorModalProps {
   onClose: () => void;
   onCreated: (annotator: Annotator) => void;
+  /** Annotator (default) or Validator accounts. */
+  kind?: AccountKind;
 }
 
 // Mirrors the backend's _validate_password_strength: 12+ chars, upper,
@@ -26,6 +28,7 @@ function passwordError(password: string): string | null {
 export default function CreateAnnotatorModal({
   onClose,
   onCreated,
+  kind = ANNOTATOR_KIND,
 }: CreateAnnotatorModalProps) {
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
@@ -62,7 +65,7 @@ export default function CreateAnnotatorModal({
     };
 
     try {
-      const created = await apiFetch<Annotator>("/annotators", {
+      const created = await apiFetch<Annotator>(kind.basePath, {
         method: "POST",
         body: JSON.stringify(payload),
       });
@@ -71,7 +74,7 @@ export default function CreateAnnotatorModal({
       // Backend returns 409 with a clear "Username is already taken" /
       // "Email is already in use" detail — surface it as-is.
       setError(
-        err instanceof ApiError ? err.message : "Couldn't create this annotator."
+        err instanceof ApiError ? err.message : `Couldn't create this ${kind.singular}.`
       );
     } finally {
       setSubmitting(false);
@@ -91,7 +94,7 @@ export default function CreateAnnotatorModal({
       <div className={styles.modal}>
         <div className={styles.modalHeader}>
           <h3 id="create-annotator-title" className={styles.modalTitle}>
-            Add annotator
+            Add {kind.singular}
           </h3>
           <button
             type="button"
@@ -104,7 +107,7 @@ export default function CreateAnnotatorModal({
         </div>
 
         <p className={styles.subtitle}>
-          New accounts are created with the Annotator role.
+          New accounts are created with the {kind.roleName} role.
         </p>
 
         <form onSubmit={handleSubmit} className={styles.form}>
@@ -200,7 +203,7 @@ export default function CreateAnnotatorModal({
               className={styles.primaryBtn}
               disabled={!isValid || submitting}
             >
-              {submitting ? "Creating…" : "Create annotator"}
+              {submitting ? "Creating…" : `Create ${kind.singular}`}
             </button>
           </div>
         </form>

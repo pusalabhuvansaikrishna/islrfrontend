@@ -4,15 +4,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import styles from "../admins/page.module.css";
 import { apiFetch, ApiError } from "../admins/api";
-import type { Annotator } from "./types";
+import { ANNOTATOR_KIND, type AccountKind, type Annotator } from "./types";
 import ResetPasswordModal from "./ResetPasswordModal";
 import EditAnnotatorModal from "./EditAnnotatorModal";
 
 interface AnnotatorsPanelProps {
   refreshKey: number;
+  /** Annotator (default) or Validator accounts. */
+  kind?: AccountKind;
 }
 
-export default function AnnotatorsPanel({ refreshKey }: AnnotatorsPanelProps) {
+export default function AnnotatorsPanel({ refreshKey, kind = ANNOTATOR_KIND }: AnnotatorsPanelProps) {
   const [annotators, setAnnotators] = useState<Annotator[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -68,12 +70,12 @@ export default function AnnotatorsPanel({ refreshKey }: AnnotatorsPanelProps) {
       setLoading(true);
       setError(null);
       try {
-        const data = await apiFetch<Annotator[]>("/annotators");
+        const data = await apiFetch<Annotator[]>(kind.basePath);
         if (!cancelled) setAnnotators(data);
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof ApiError ? err.message : "Couldn't load annotators."
+            err instanceof ApiError ? err.message : `Couldn't load ${kind.plural}.`
           );
         }
       } finally {
@@ -85,7 +87,7 @@ export default function AnnotatorsPanel({ refreshKey }: AnnotatorsPanelProps) {
     return () => {
       cancelled = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, kind.basePath, kind.plural]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -119,7 +121,7 @@ export default function AnnotatorsPanel({ refreshKey }: AnnotatorsPanelProps) {
 
     try {
       const updated = await apiFetch<Annotator>(
-        `/annotators/${annotator.user_id}/status`,
+        `${kind.basePath}/${annotator.user_id}/status`,
         {
           method: "PATCH",
           body: JSON.stringify({ is_active: !annotator.is_active }),
@@ -159,7 +161,7 @@ export default function AnnotatorsPanel({ refreshKey }: AnnotatorsPanelProps) {
   if (loading) {
     return (
       <div className={styles.card}>
-        <p className={styles.subtitle}>Loading annotators…</p>
+        <p className={styles.subtitle}>Loading {kind.plural}…</p>
       </div>
     );
   }
@@ -167,7 +169,7 @@ export default function AnnotatorsPanel({ refreshKey }: AnnotatorsPanelProps) {
   if (error) {
     return (
       <div className={styles.card}>
-        <p className={styles.errorText}>Couldn't load annotators: {error}</p>
+        <p className={styles.errorText}>Couldn't load {kind.plural}: {error}</p>
       </div>
     );
   }
@@ -183,10 +185,10 @@ export default function AnnotatorsPanel({ refreshKey }: AnnotatorsPanelProps) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className={styles.searchInput}
-          aria-label="Search annotators"
+          aria-label={`Search ${kind.plural}`}
         />
         <span className={styles.countText}>
-          {filtered.length} {filtered.length === 1 ? "annotator" : "annotators"}
+          {filtered.length} {filtered.length === 1 ? kind.singular : kind.plural}
         </span>
       </div>
 
@@ -202,8 +204,8 @@ export default function AnnotatorsPanel({ refreshKey }: AnnotatorsPanelProps) {
         <div className={styles.emptyState}>
           <p>
             {annotators.length === 0
-              ? "No annotators yet. Add one to get started."
-              : `No annotators match "${query}".`}
+              ? `No ${kind.plural} yet. Add one to get started.`
+              : `No ${kind.plural} match "${query}".`}
           </p>
         </div>
       ) : (
@@ -321,6 +323,7 @@ export default function AnnotatorsPanel({ refreshKey }: AnnotatorsPanelProps) {
       {resetTarget && (
         <ResetPasswordModal
           annotator={resetTarget}
+          kind={kind}
           onClose={() => setResetTarget(null)}
           onReset={handleReset}
         />
@@ -329,6 +332,7 @@ export default function AnnotatorsPanel({ refreshKey }: AnnotatorsPanelProps) {
       {editTarget && (
         <EditAnnotatorModal
           annotator={editTarget}
+          kind={kind}
           onClose={() => setEditTarget(null)}
           onUpdated={handleUpdated}
         />

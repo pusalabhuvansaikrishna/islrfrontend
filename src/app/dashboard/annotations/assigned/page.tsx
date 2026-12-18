@@ -15,10 +15,15 @@
 //   - Opening a PENDING task  -> POST /videos/annotation-jobs/{id}/start    (PROCESSING)
 //   - "Mark as done" button   -> POST /videos/annotation-jobs/{id}/complete (COMPLETED)
 // Adding notes/tags/translations does not change the status by itself.
+//
+// Annotators get a simplified view (lib/roles.ts): no job / take ids, no
+// Valid/Invalid take badge and no "raised by" details, here or in the workspace.
 
 import { useEffect, useRef, useState } from "react";
 import styles from "./page.module.css";
 import AnnotationReviewModal from "@/components/annotations/AnnotationReviewModal";
+import { useAuth } from "@/lib/auth-context";
+import { videoDetailVisibility, type VideoDetailVisibility } from "@/lib/roles";
 import {
   listMyAssignedAnnotations,
   startAnnotationJob,
@@ -85,6 +90,9 @@ function actionErrorMessage(err: unknown, fallback: string): string {
 }
 
 export default function AssignedAnnotationsPage() {
+  const { user } = useAuth();
+  const show = videoDetailVisibility(user?.role);
+
   // Raw text box value vs. the debounced term actually sent to the API.
   const [searchInput, setSearchInput] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
@@ -204,7 +212,9 @@ export default function AssignedAnnotationsPage() {
       <div className={styles.header}>
         <h1 className={styles.title}>Assigned Annotations</h1>
         <p className={styles.subtitle}>
-          Annotation tasks that have been assigned to you, with their current status and who raised them.
+          {show.adminInfo
+            ? "Annotation tasks that have been assigned to you, with their current status and who raised them."
+            : "Videos assigned to you for annotation. Open one to watch it and add translations, notes and tags."}
         </p>
       </div>
 
@@ -248,7 +258,7 @@ export default function AssignedAnnotationsPage() {
 
           <ul className={`${styles.list} ${loading ? styles.listLoading : ""}`}>
             {items.map((item) => (
-              <AssignedRow key={item.job_id} item={item} onPreview={() => openPreview(item)} />
+              <AssignedRow key={item.job_id} item={item} show={show} onPreview={() => openPreview(item)} />
             ))}
           </ul>
 
@@ -303,7 +313,16 @@ export default function AssignedAnnotationsPage() {
 }
 
 /** One assigned task: thumbnail, the sentence, who raised it, and its status. */
-function AssignedRow({ item, onPreview }: { item: AnnotationJobListItem; onPreview: () => void }) {
+function AssignedRow({
+  item,
+  show,
+  onPreview,
+}: {
+  item: AnnotationJobListItem;
+  /** What the logged-in user's role sees (lib/roles.ts). */
+  show: VideoDetailVisibility;
+  onPreview: () => void;
+}) {
   return (
     <li className={styles.row}>
       <button
@@ -313,7 +332,7 @@ function AssignedRow({ item, onPreview }: { item: AnnotationJobListItem; onPrevi
         aria-label={`Open ${item.angle} video`}
       >
         <LazyThumb src={takeVideoUrl(item)} />
-        <span className={styles.angleLabel}>{item.angle}</span>
+        {show.technicalMeta && <span className={styles.angleLabel}>{item.angle}</span>}
         <span className={styles.durationLabel}>{formatDuration(item.duration_seconds)}</span>
         <span className={styles.playOverlay} aria-hidden="true">
           ▶
@@ -322,16 +341,22 @@ function AssignedRow({ item, onPreview }: { item: AnnotationJobListItem; onPrevi
 
       <div className={styles.rowMain}>
         <div className={styles.sentence}>{item.sentence}</div>
-        <div className={styles.rowMeta}>
-          <span className={styles.mono}>{displayJobId(item.source_job_id)}</span> · #{item.row_number ?? "—"} · Take{" "}
-          {item.take_number}
-          <span className={`${styles.miniBadge} ${item.take_is_valid ? styles.miniValid : styles.miniInvalid}`}>
-            {item.take_is_valid ? "Valid" : "Invalid"}
-          </span>
-        </div>
-        <div className={styles.rowMeta}>
-          Raised by <span className={styles.raisedBy}>{item.raised_by_name}</span> · {formatDateTime(item.created_at)}
-        </div>
+        {show.internalIds && (
+          <div className={styles.rowMeta}>
+            <span className={styles.mono}>{displayJobId(item.source_job_id)}</span> · #{item.row_number ?? "—"} · Take{" "}
+            {item.take_number}
+            {show.takeValidity && (
+              <span className={`${styles.miniBadge} ${item.take_is_valid ? styles.miniValid : styles.miniInvalid}`}>
+                {item.take_is_valid ? "Valid" : "Invalid"}
+              </span>
+            )}
+          </div>
+        )}
+        {show.adminInfo && (
+          <div className={styles.rowMeta}>
+            Raised by <span className={styles.raisedBy}>{item.raised_by_name}</span> · {formatDateTime(item.created_at)}
+          </div>
+        )}
       </div>
 
       <div className={styles.rowSide}>
@@ -340,7 +365,7 @@ function AssignedRow({ item, onPreview }: { item: AnnotationJobListItem; onPrevi
           <div className={styles.assignee}>
             <span className={styles.assigneeLabel}>Assigned</span>
             <span className={styles.assigneeMeta}>
-              {item.assigned_by_name ? `by ${item.assigned_by_name} · ` : ""}
+              {show.adminInfo && item.assigned_by_name ? `by ${item.assigned_by_name} · ` : ""}
               {formatDateTime(item.assigned_at)}
             </span>
           </div>

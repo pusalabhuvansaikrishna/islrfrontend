@@ -9,9 +9,12 @@
 //
 // The modal is a review workspace for one video at a time:
 //   - player with speed / loop controls, or all angles of the take side by side
-//   - previous / next video across everything on the page (buttons or ← →)
 //   - notes / tags / translations on the right, with one-click tag suggestions
 //
+// "Submit for validation" (POST /validation-tasks) sits next to it, and every
+// take shows "Signer status" (the signer's own Valid / Invalid review of the
+// take) while every video shows "Validator status" (the latest validation
+// task's outcome).
 // "Submit for annotation" (POST /videos/{id}/annotation-jobs) is available on
 // every video tile and in the modal's side panel.
 //
@@ -32,6 +35,7 @@ import styles from "./page.module.css";
 import SelectCheckbox from "./SelectCheckbox";
 import BulkDownloadBar, { type BulkMessage } from "./BulkDownloadBar";
 import { useVideoSelection } from "./useVideoSelection";
+import { AnnotateIcon, ValidateIcon } from "./ActionIcons";
 import {
   searchTakeVideos,
   listVideoJobs,
@@ -43,11 +47,15 @@ import {
   getVideoCount,
   submitVideoForAnnotation,
   submitVideosForAnnotation,
+  submitVideoForValidation,
+  submitVideosForValidation,
   downloadTakeVideo,
   ApiError,
   type JobStatus,
   type VideoJob,
   type VideoAnnotationStatus,
+  type VideoValidationStatus,
+  type ValidationStatus,
   type TranscriptionGroup,
   type VideoTake,
   type TakeVideo,
@@ -57,15 +65,27 @@ import {
   type TranslationKey,
   type VideoCount,
   type VideoFilters,
+  type ValidatorStatusFilter,
 } from "@/lib/api";
 
 type ValidityFilter = "all" | "valid" | "invalid";
 type AnnotationFilter = "all" | "todo" | "done";
 
 const VALIDITY_LABEL: Record<ValidityFilter, string> = {
-  all: "All takes",
+  all: "All",
   valid: "Valid",
   invalid: "Invalid",
+};
+
+/** "Validator status" filter: "all" = no filter; the rest go to the API as-is. */
+type ValidatorFilter = "all" | ValidatorStatusFilter;
+
+const VALIDATOR_FILTER_LABEL: Record<ValidatorFilter, string> = {
+  all: "All",
+  valid: "Valid",
+  invalid: "Invalid",
+  pending: "Awaiting / in review",
+  none: "Not validated",
 };
 
 const VALIDITY_TO_PARAM: Record<ValidityFilter, boolean | undefined> = {
@@ -156,6 +176,9 @@ type SubmitControl = {
   submitting: Set<string>;
   errors: Record<string, string>;
   onSubmit: (videoId: string) => void;
+  /** Validation requests currently in flight. Errors share `errors`. */
+  validating: Set<string>;
+  onSubmitValidation: (videoId: string) => void;
 };
 
 function annotationCount(v: TakeVideo): number {
@@ -175,7 +198,7 @@ function flatten(groups: TranscriptionGroup[]): Entry[] {
 /**
  * Applies the "annotated / not annotated" filter to what is already loaded.
  * The video open in the modal is always kept, so annotating it doesn't make it
- * vanish from the previous / next list while you're still looking at it.
+ * vanish from the page behind the viewer while you're still looking at it.
  */
 function filterGroups(
   groups: TranscriptionGroup[],
@@ -193,11 +216,11 @@ function filterGroups(
     .filter((g) => g.takes.length > 0);
 }
 
-function submitErrorMessage(err: unknown): string {
+function submitErrorMessage(err: unknown, kind: "annotation" | "validation" = "annotation"): string {
   if (err instanceof ApiError && err.status === 403) {
-    return "You need the SubmitforAnnotation permission to do this.";
+    return `You need the ${kind === "annotation" ? "SubmitforAnnotation" : "SubmitforValidation"} permission to do this.`;
   }
-  return err instanceof Error && err.message ? err.message : "Couldn't submit the video for annotation.";
+  return err instanceof Error && err.message ? err.message : `Couldn't submit the video for ${kind}.`;
 }
 
 const ANNOTATION_STATUS_LABEL: Record<JobStatus, string> = {
@@ -219,26 +242,12 @@ function isActiveAnnotation(a: VideoAnnotationStatus | null | undefined): boolea
   return !!a && (a.status === "PENDING" || a.status === "PROCESSING");
 }
 
-/**
- * What to show for a video's annotation request:
- *  - an open request (pending / in progress): just the status badge, nothing to click
- *  - no request, or a finished one (completed / failed): the Submit button,
- *    preceded by the last request's status badge when there is one
- */
-function SubmitAction({
-  video,
-  submit,
-  compact = false,
-}: {
-  video: TakeVideo;
-  submit: SubmitControl;
-  compact?: boolean;
-}) {
+/** The video's latest annotation request as a status badge (null if it was never submitted). */
+function AnnotationBadge({ video }: { video: TakeVideo }) {
   const { annotation } = video;
-  const busy = submit.submitting.has(video.video_id);
+  if (!annotation) return null;
   const active = isActiveAnnotation(annotation);
-
-  const badge = annotation ? (
+  return (
     <span
       className={`${styles.annBadge} ${ANNOTATION_STATUS_CLASS[annotation.status]}`}
       title={
@@ -248,23 +257,151 @@ function SubmitAction({
     >
       {active ? "✓ Submitted for annotation" : "Last request"} · {ANNOTATION_STATUS_LABEL[annotation.status]}
     </span>
-  ) : null;
+  );
+}
 
-  if (active) return badge;
+/** The "Submit for annotation" button. */
+function AnnotateButton({ video, submit }: { video: TakeVideo; submit: SubmitControl }) {
+  const busy = submit.submitting.has(video.video_id);
+  return (
+    <button
+      type="button"
+      className={styles.submitButton}
+      disabled={busy}
+      onClick={() => submit.onSubmit(video.video_id)}
+      title="Raise an annotation task for this video"
+    >
+      <AnnotateIcon />
+      {busy ? "Submitting…" : video.annotation ? "Submit for annotation again" : "Submit for annotation"}
+    </button>
+  );
+}
 
+/**
+ * Both submit actions, side by side (bottom right of a tile, and the
+ * viewer's panel heading):
+ *  - annotation: an open request (pending / in progress) shows its status
+ *    badge in place of the button; after a finished one (completed / failed)
+ *    the button offers to submit again, with the last request's badge above
+ *  - validation: see ValidateAction (hidden while a validation task is open)
+ */
+function SubmitActions({ video, submit }: { video: TakeVideo; submit: SubmitControl }) {
+  const active = isActiveAnnotation(video.annotation);
   return (
     <>
-      {badge}
-      <button
-        type="button"
-        className={`${styles.submitButton} ${compact ? styles.submitButtonCompact : ""}`}
-        disabled={busy}
-        onClick={() => submit.onSubmit(video.video_id)}
-        title="Raise an annotation task for this video"
-      >
-        {busy ? "Submitting…" : annotation ? "Submit again" : "Submit for annotation"}
-      </button>
+      {!active && <AnnotationBadge video={video} />}
+      <div className={styles.submitRow}>
+        {active ? <AnnotationBadge video={video} /> : <AnnotateButton video={video} submit={submit} />}
+        <ValidateAction video={video} submit={submit} />
+      </div>
     </>
+  );
+}
+
+/** "Signer: <name>" -- who signed the take; the tooltip adds their details. */
+function SignerBadge({ signer }: { signer: VideoTake["signer"] }) {
+  const details = `${signer.age} · ${signer.gender === "MALE" ? "Male" : "Female"}${signer.is_deaf ? " · Deaf" : ""}`;
+  return (
+    <span className={`${styles.badge} ${styles.badgeSigner}`} title={`Signer: ${signer.name} (${details})`}>
+      <span className={styles.badgeLabel}>Signer:</span> {signer.name}
+    </span>
+  );
+}
+
+/** "Signer status: Valid / Invalid" -- the signer's own review of the take. */
+function SignerStatusBadge({ valid }: { valid: boolean }) {
+  return (
+    <span
+      className={`${styles.badge} ${valid ? styles.badgeValid : styles.badgeInvalid}`}
+      title="Set by the signer when reviewing this take"
+    >
+      <span className={styles.badgeLabel}>Signer status:</span> {valid ? "Valid" : "Invalid"}
+    </span>
+  );
+}
+
+const VALIDATOR_STATUS: Record<ValidationStatus, { text: string; className: string }> = {
+  PENDING_ASSIGNMENT: { text: "Awaiting validator", className: styles.annPending },
+  ASSIGNED: { text: "In review", className: styles.annProcessing },
+  VALIDATED: { text: "Valid", className: styles.badgeValid },
+  REJECTED: { text: "Invalid", className: styles.badgeInvalid },
+};
+
+/** A validation task that is still open (the backend refuses a second one). */
+function isOpenValidation(v: VideoValidationStatus | null | undefined): boolean {
+  return !!v && (v.status === "PENDING_ASSIGNMENT" || v.status === "ASSIGNED");
+}
+
+function validationTitle(v: VideoValidationStatus): string {
+  const parts = [`Submitted for validation by ${v.submitted_by_name} on ${formatDateTime(v.created_at)}`];
+  parts.push(v.assigned_to_name ? `validator: ${v.assigned_to_name}` : "no validator assigned yet");
+  if (v.decided_at) parts.push(`decided ${formatDateTime(v.decided_at)}`);
+  if (v.invalid_reason) parts.push(`reason: ${v.invalid_reason}`);
+  return parts.join(" · ");
+}
+
+/**
+ * "Validator status: ..." -- the outcome of the video's latest validation task:
+ * Valid / Invalid once decided, Awaiting validator / In review while open,
+ * Not validated when it was never submitted.
+ */
+function ValidatorStatusBadge({ video }: { video: TakeVideo }) {
+  const v = video.validation;
+  const s = v ? VALIDATOR_STATUS[v.status] : null;
+  return (
+    <span
+      className={`${styles.badge} ${s ? s.className : styles.badgeNeutral}`}
+      title={v ? validationTitle(v) : "Not submitted for validation yet"}
+    >
+      <span className={styles.badgeLabel}>Validator status:</span> {s ? s.text : "Not validated"}
+    </span>
+  );
+}
+
+function validatorStatusText(video: TakeVideo): string {
+  return video.validation ? VALIDATOR_STATUS[video.validation.status].text : "Not validated";
+}
+
+/**
+ * Validator status for a whole take, shown next to its Signer status.
+ * Validators decide per video (camera angle); with one video, or when all of
+ * the take's videos agree, that status is shown. Otherwise it reads "Mixed"
+ * and the tooltip lists each angle.
+ */
+function TakeValidatorStatusBadge({ take }: { take: VideoTake }) {
+  if (take.videos.length === 0) return null;
+  if (take.videos.length === 1) return <ValidatorStatusBadge video={take.videos[0]} />;
+  const texts = take.videos.map(validatorStatusText);
+  if (texts.every((t) => t === texts[0])) return <ValidatorStatusBadge video={take.videos[0]} />;
+  return (
+    <span
+      className={`${styles.badge} ${styles.badgeNeutral}`}
+      title={take.videos.map((v, i) => `${v.angle}: ${texts[i]}`).join(" · ")}
+    >
+      <span className={styles.badgeLabel}>Validator status:</span> Mixed
+    </span>
+  );
+}
+
+/**
+ * The "Submit for validation" button. Hidden while a validation task is open
+ * (the Validator status badge already says it's waiting); after a decision it
+ * offers to submit the video again.
+ */
+function ValidateAction({ video, submit }: { video: TakeVideo; submit: SubmitControl }) {
+  if (isOpenValidation(video.validation)) return null;
+  const busy = submit.validating.has(video.video_id);
+  return (
+    <button
+      type="button"
+      className={`${styles.submitButton} ${styles.validateButton}`}
+      disabled={busy}
+      onClick={() => submit.onSubmitValidation(video.video_id)}
+      title="Raise a validation task for this video"
+    >
+      <ValidateIcon />
+      {busy ? "Submitting…" : video.validation ? "Submit for validation again" : "Submit for validation"}
+    </button>
   );
 }
 
@@ -277,18 +414,18 @@ function downloadName(take: VideoTake, video: TakeVideo): string {
  * Downloads one video's file. Keeps its own busy / error state. The button is
  * only busy for the quick preflight check; after that the browser's own
  * download manager takes over and shows the progress.
- *   compact - the smaller size used under tiles
+ *   large   - the bigger size at the top right of a video row (matches the submit buttons)
  *   inBar   - placed in the modal's playback bar (pushed to the far right)
  */
 function DownloadButton({
   take,
   video,
-  compact = false,
+  large = false,
   inBar = false,
 }: {
   take: VideoTake;
   video: TakeVideo;
-  compact?: boolean;
+  large?: boolean;
   inBar?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
@@ -311,7 +448,7 @@ function DownloadButton({
     <>
       <button
         type="button"
-        className={`${styles.downloadButton} ${compact ? styles.downloadButtonCompact : ""} ${inBar ? styles.downloadButtonBar : ""}`}
+        className={`${styles.downloadButton} ${large ? styles.downloadButtonLarge : ""} ${inBar ? styles.downloadButtonBar : ""}`}
         disabled={busy}
         onClick={() => void download()}
         title={`Download the ${video.angle} video`}
@@ -422,6 +559,7 @@ export default function VideosPage() {
   const [searchInput, setSearchInput] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [validity, setValidity] = useState<ValidityFilter>("all");
+  const [validatorFilter, setValidatorFilter] = useState<ValidatorFilter>("all");
   const [annotation, setAnnotation] = useState<AnnotationFilter>("all");
   const [skip, setSkip] = useState(0);
 
@@ -444,9 +582,11 @@ export default function VideosPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [submitting, setSubmitting] = useState<Set<string>>(new Set());
   const [submitErrors, setSubmitErrors] = useState<Record<string, string>>({});
+  const [validating, setValidating] = useState<Set<string>>(new Set());
 
   // Bulk "Submit for annotation" (button lives in the floating BulkDownloadBar).
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkValidationBusy, setBulkValidationBusy] = useState(false);
   const [bulkMessage, setBulkMessage] = useState<BulkMessage | null>(null);
 
   // Load the CSV files once, for the dropdown.
@@ -483,6 +623,7 @@ export default function VideosPage() {
     searchTakeVideos({
       q: searchTerm || undefined,
       isValid: VALIDITY_TO_PARAM[validity],
+      validatorStatus: validatorFilter === "all" ? undefined : validatorFilter,
       jobId: jobId === ALL_CSV ? undefined : jobId,
       skip,
       limit: PAGE_SIZE,
@@ -503,7 +644,7 @@ export default function VideosPage() {
     return () => {
       cancelled = true;
     };
-  }, [searchTerm, validity, jobId, skip, reloadKey]);
+  }, [searchTerm, validity, validatorFilter, jobId, skip, reloadKey]);
 
   // Let the bulk-submit result disappear by itself after a few seconds.
   useEffect(() => {
@@ -515,6 +656,12 @@ export default function VideosPage() {
   function handleValidityChange(next: ValidityFilter) {
     if (next === validity) return;
     setValidity(next);
+    setSkip(0);
+  }
+
+  function handleValidatorFilterChange(next: ValidatorFilter) {
+    if (next === validatorFilter) return;
+    setValidatorFilter(next);
     setSkip(0);
   }
 
@@ -549,14 +696,19 @@ export default function VideosPage() {
 
   // ---- Submit for annotation ----
 
+  function clearSubmitError(videoId: string) {
+    setSubmitErrors((prev) => {
+      const rest = { ...prev };
+      delete rest[videoId];
+      return rest;
+    });
+  }
+
   async function handleSubmitForAnnotation(videoId: string) {
     if (submitting.has(videoId)) return;
 
     setSubmitting((prev) => new Set(prev).add(videoId));
-    setSubmitErrors((prev) => {
-      const { [videoId]: _removed, ...rest } = prev;
-      return rest;
-    });
+    clearSubmitError(videoId);
 
     try {
       const job = await submitVideoForAnnotation(videoId);
@@ -586,10 +738,50 @@ export default function VideosPage() {
     }
   }
 
+  // ---- Submit for validation ----
+
+  async function handleSubmitForValidation(videoId: string) {
+    if (validating.has(videoId)) return;
+
+    setValidating((prev) => new Set(prev).add(videoId));
+    clearSubmitError(videoId);
+
+    try {
+      const task = await submitVideoForValidation(videoId);
+      // Show the new task on the video straight away.
+      updateVideo(videoId, () => ({
+        validation: {
+          task_id: task.task_id,
+          status: task.status,
+          created_at: task.submitted_at,
+          submitted_by_name: task.submitted_by_name ?? "you",
+          assigned_to_name: task.assigned_to_name,
+          decided_at: null,
+          invalid_reason: null,
+        },
+      }));
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        // Already waiting for validation (someone else submitted it): reload to show it.
+        setReloadKey((k) => k + 1);
+      } else {
+        setSubmitErrors((prev) => ({ ...prev, [videoId]: submitErrorMessage(err, "validation") }));
+      }
+    } finally {
+      setValidating((prev) => {
+        const next = new Set(prev);
+        next.delete(videoId);
+        return next;
+      });
+    }
+  }
+
   const submitControl: SubmitControl = {
     submitting,
     errors: submitErrors,
     onSubmit: (id) => void handleSubmitForAnnotation(id),
+    validating,
+    onSubmitValidation: (id) => void handleSubmitForValidation(id),
   };
 
   // ---- Derived data ----
@@ -612,9 +804,10 @@ export default function VideosPage() {
     () => ({
       q: searchTerm || undefined,
       is_valid: VALIDITY_TO_PARAM[validity],
+      validator_status: validatorFilter === "all" ? undefined : validatorFilter,
       job_id: jobId === ALL_CSV ? undefined : jobId,
     }),
-    [searchTerm, validity, jobId],
+    [searchTerm, validity, validatorFilter, jobId],
   );
 
   // How many VIDEOS (not sentences) those filters match, for "Select all N videos".
@@ -677,6 +870,32 @@ export default function VideosPage() {
     }
   }
 
+  // ---- Bulk submit for validation ----
+
+  async function handleBulkValidationSubmit() {
+    const matching = selection.matching;
+    const ids = selection.ids;
+    if ((!matching && ids.length === 0) || bulkValidationBusy) return;
+
+    setBulkValidationBusy(true);
+    setBulkMessage(null);
+    try {
+      const res = await submitVideosForValidation(matching ? { filters: matching.filters } : { videoIds: ids });
+      // Reload this page so every video shows its new Validator status.
+      setReloadKey((k) => k + 1);
+
+      const parts = [`${res.created} submitted for validation`];
+      if (res.skipped_open > 0) parts.push(`${res.skipped_open} already waiting for validation`);
+      if (res.not_found > 0) parts.push(`${res.not_found} not found`);
+      setBulkMessage({ kind: "ok", text: parts.join(" · ") });
+      selection.clear();
+    } catch (err) {
+      setBulkMessage({ kind: "error", text: submitErrorMessage(err, "validation") });
+    } finally {
+      setBulkValidationBusy(false);
+    }
+  }
+
   const openEntry = openId ? allEntries.find((e) => e.video.video_id === openId) : undefined;
 
   // Annotation progress per sentence, from the unfiltered data so it stays honest under a filter.
@@ -720,8 +939,8 @@ export default function VideosPage() {
         <h1 className={styles.title}>Videos</h1>
         <p className={styles.subtitle}>
           Search by sentence text or pick a CSV file, then open a video to review it. Tick videos, or use “Select all”
-          to pick everything in the results, then submit them for annotation or download them. Inside the viewer use
-          ← → to move between videos, Space to play or pause, and add notes, tags and translations on the right.
+          to pick everything in the results, then submit them for annotation or validation, or download them. Inside the
+          viewer use Space to play or pause, and add notes, tags and translations on the right.
         </p>
       </div>
 
@@ -748,17 +967,41 @@ export default function VideosPage() {
             ))}
           </select>
         </div>
-        <div className={styles.segmented} aria-label="Take validity">
-          {(Object.keys(VALIDITY_LABEL) as ValidityFilter[]).map((v) => (
-            <button
-              key={v}
-              type="button"
-              className={`${styles.segmentButton} ${validity === v ? styles.segmentButtonActive : ""}`}
-              onClick={() => handleValidityChange(v)}
+        <div className={styles.filterGroup}>
+          <span className={styles.filterLabel} id="signer-status-filter">
+            Signer status
+          </span>
+          <div className={styles.segmented} role="group" aria-labelledby="signer-status-filter">
+            {(Object.keys(VALIDITY_LABEL) as ValidityFilter[]).map((v) => (
+              <button
+                key={v}
+                type="button"
+                className={`${styles.segmentButton} ${validity === v ? styles.segmentButtonActive : ""}`}
+                onClick={() => handleValidityChange(v)}
+              >
+                {VALIDITY_LABEL[v]}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className={styles.filterGroup}>
+          <label className={styles.filterLabel} htmlFor="validator-status-filter">
+            Validator status
+          </label>
+          <div className={styles.selectWrap}>
+            <select
+              id="validator-status-filter"
+              className={styles.select}
+              value={validatorFilter}
+              onChange={(e) => handleValidatorFilterChange(e.target.value as ValidatorFilter)}
             >
-              {VALIDITY_LABEL[v]}
-            </button>
-          ))}
+              {(Object.keys(VALIDATOR_FILTER_LABEL) as ValidatorFilter[]).map((v) => (
+                <option key={v} value={v}>
+                  {VALIDATOR_FILTER_LABEL[v]}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
         <div className={styles.segmented} aria-label="Annotation status (this page)">
           {(Object.keys(ANNOTATION_LABEL) as AnnotationFilter[]).map((a) => (
@@ -852,13 +1095,15 @@ export default function VideosPage() {
         </>
       )}
 
-      {/* Floating bar: Download ZIP + Submit for annotation for every selected video. */}
+      {/* Floating bar: Download ZIP + Submit for annotation / validation for every selected video. */}
       <BulkDownloadBar
         videoIds={selection.ids}
         matching={selection.matching}
         onClear={selection.clear}
         onSubmitForAnnotation={() => void handleBulkSubmit()}
         submitBusy={bulkBusy}
+        onSubmitForValidation={() => void handleBulkValidationSubmit()}
+        validationBusy={bulkValidationBusy}
         message={bulkMessage}
         onDismissMessage={() => setBulkMessage(null)}
       />
@@ -866,7 +1111,6 @@ export default function VideosPage() {
       {openEntry && (
         <ReviewModal
           entry={openEntry}
-          list={navList}
           tagSuggestions={tagSuggestions}
           submit={submitControl}
           onSelect={setOpenId}
@@ -979,13 +1223,11 @@ function TakeRow({
           />
         )}
         <span className={styles.takeTitle}>Take {take.take_number}</span>
-        <span className={`${styles.badge} ${take.is_valid ? styles.badgeValid : styles.badgeInvalid}`}>
-          {take.is_valid ? "Valid" : "Invalid"}
-        </span>
+        <SignerBadge signer={take.signer} />
+        <SignerStatusBadge valid={take.is_valid} />
+        <TakeValidatorStatusBadge take={take} />
         <SessionBadge take={take} />
-        <span className={styles.takeMeta}>
-          {take.signer.name} · {formatDateTime(take.created_at)}
-        </span>
+        <span className={styles.takeMeta}>{formatDateTime(take.created_at)}</span>
       </div>
 
       {take.videos.length === 0 ? (
@@ -1095,11 +1337,15 @@ function VideoTile({
           <div className={`${styles.tileStatus} ${styles.tileStatusEmpty}`}>Not annotated</div>
         )}
 
-        {/* Far right of the row: download, then the annotation request status / submit button. */}
+        {/* Download at the top right; "Submit for annotation" and "Submit for validation" side by side at the bottom right. */}
         <div className={styles.tileActions}>
-          <DownloadButton take={take} video={video} compact />
-          <SubmitAction video={video} submit={submit} compact />
-          {submitError && <p className={styles.submitError}>{submitError}</p>}
+          <div className={styles.tileActionGroup}>
+            <DownloadButton take={take} video={video} large />
+          </div>
+          <div className={styles.tileActionGroup}>
+            <SubmitActions video={video} submit={submit} />
+            {submitError && <p className={styles.submitError}>{submitError}</p>}
+          </div>
         </div>
       </div>
     </div>
@@ -1110,9 +1356,18 @@ function VideoTile({
 // Modal: review workspace
 // --------------------------------------------------------------------------
 
-function DetailCard({ title, rows }: { title: string; rows: [string, ReactNode][] }) {
+function DetailCard({
+  title,
+  rows,
+  wide = false,
+}: {
+  title: string;
+  rows: [string, ReactNode][];
+  /** Span the full width of the card grid. */
+  wide?: boolean;
+}) {
   return (
-    <section className={styles.card}>
+    <section className={`${styles.card} ${wide ? styles.cardWide : ""}`}>
       <h3 className={styles.cardTitle}>{title}</h3>
       <dl className={styles.cardList}>
         {rows.map(([label, value]) => (
@@ -1126,11 +1381,37 @@ function DetailCard({ title, rows }: { title: string; rows: [string, ReactNode][
   );
 }
 
+/**
+ * "Validator details" for the video open in the modal: the latest validation
+ * task's status, who submitted it and when, and who validated it and when.
+ */
+function ValidatorDetailsCard({ video }: { video: TakeVideo }) {
+  const v = video.validation;
+  const title = `Validator details · ${video.angle}`;
+  if (!v) {
+    return <DetailCard wide title={title} rows={[["Status", "Not submitted for validation"]]} />;
+  }
+  const decided = v.status === "VALIDATED" || v.status === "REJECTED";
+  const rows: [string, ReactNode][] = [
+    [
+      "Status",
+      <span key="s" className={`${styles.badge} ${VALIDATOR_STATUS[v.status].className}`}>
+        {VALIDATOR_STATUS[v.status].text}
+      </span>,
+    ],
+    ["Submitted by", v.submitted_by_name],
+    ["Submitted at", formatDateTime(v.created_at)],
+    [decided ? "Validated by" : "Validator", v.assigned_to_name ?? "Not assigned yet"],
+    ["Validated at", v.decided_at ? formatDateTime(v.decided_at) : "Not yet"],
+  ];
+  if (v.invalid_reason) rows.push(["Reason", v.invalid_reason]);
+  return <DetailCard wide title={title} rows={rows} />;
+}
+
 type ViewMode = "single" | "all";
 
 function ReviewModal({
   entry,
-  list,
   tagSuggestions,
   submit,
   onSelect,
@@ -1139,7 +1420,6 @@ function ReviewModal({
   onClose,
 }: {
   entry: Entry;
-  list: Entry[];
   tagSuggestions: string[];
   submit: SubmitControl;
   onSelect: (videoId: string) => void;
@@ -1154,10 +1434,6 @@ function ReviewModal({
   const [rate, setRate] = useState(1);
   const [loop, setLoop] = useState(false);
   const playerRef = useRef<HTMLDivElement>(null);
-
-  const index = list.findIndex((e) => e.video.video_id === activeVideo.video_id);
-  const prev = index > 0 ? list[index - 1] : undefined;
-  const next = index >= 0 && index < list.length - 1 ? list[index + 1] : undefined;
 
   function applyPlayback(el: HTMLVideoElement) {
     el.playbackRate = rate;
@@ -1191,10 +1467,11 @@ function ReviewModal({
     });
   }
 
-  // Keyboard shortcuts. The handler is registered once and reads the latest
-  // values through a ref, so it never goes stale.
-  const latest = useRef({ prev, next, onSelect, onClose, togglePlay });
-  latest.current = { prev, next, onSelect, onClose, togglePlay };
+  // Keyboard shortcuts (Esc closes, Space plays / pauses). There is no
+  // previous / next video navigation in the viewer: close it and open another. The handler is registered
+  // once and reads the latest values through a ref, so it never goes stale.
+  const latest = useRef({ onClose, togglePlay });
+  latest.current = { onClose, togglePlay };
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -1210,13 +1487,7 @@ function ReviewModal({
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "VIDEO" || target.isContentEditable) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
-      if (e.key === "ArrowRight" && l.next) {
-        e.preventDefault();
-        l.onSelect(l.next.video.video_id);
-      } else if (e.key === "ArrowLeft" && l.prev) {
-        e.preventDefault();
-        l.onSelect(l.prev.video.video_id);
-      } else if (e.key === " " && tag !== "BUTTON") {
+      if (e.key === " " && tag !== "BUTTON") {
         e.preventDefault();
         l.togglePlay();
       }
@@ -1248,35 +1519,13 @@ function ReviewModal({
             <div className={styles.sentence}>{transcription.text}</div>
             <div className={styles.badgesRow}>
               <span className={styles.takeTitle}>Take {take.take_number}</span>
-              <span className={`${styles.badge} ${take.is_valid ? styles.badgeValid : styles.badgeInvalid}`}>
-                {take.is_valid ? "Valid" : "Invalid"}
-              </span>
+              <SignerBadge signer={take.signer} />
+              <SignerStatusBadge valid={take.is_valid} />
+              <ValidatorStatusBadge video={activeVideo} />
               <SessionBadge take={take} />
-              <span className={styles.takeMeta}>{take.signer.name}</span>
             </div>
           </div>
           <div className={styles.modalNav}>
-            <button
-              type="button"
-              className={styles.navButton}
-              disabled={!prev}
-              onClick={() => prev && onSelect(prev.video.video_id)}
-              aria-label="Previous video"
-              title="Previous video (←)"
-            >
-              ←
-            </button>
-            <span className={styles.navCount}>{index >= 0 ? `${index + 1} / ${list.length}` : "—"}</span>
-            <button
-              type="button"
-              className={styles.navButton}
-              disabled={!next}
-              onClick={() => next && onSelect(next.video.video_id)}
-              aria-label="Next video"
-              title="Next video (→)"
-            >
-              →
-            </button>
             <button type="button" className={styles.closeButton} onClick={onClose} aria-label="Close" title="Close (Esc)">
               ✕
             </button>
@@ -1405,7 +1654,7 @@ function ReviewModal({
               <DetailCard
                 title="Take"
                 rows={[
-                  ["Status", take.is_valid ? "Valid" : "Invalid"],
+                  ["Signer status", take.is_valid ? "Valid" : "Invalid"],
                   [
                     "Reviewed by",
                     <>
@@ -1453,6 +1702,7 @@ function ReviewModal({
                   ],
                 ]}
               />
+              <ValidatorDetailsCard video={activeVideo} />
             </div>
           </div>
 
@@ -1520,7 +1770,7 @@ function AnnotationPanel({
           {video.angle} video <span className={styles.panelHeadingSub}>· notes, tags &amp; translations</span>
         </span>
         <div className={styles.panelHeadingActions}>
-          <SubmitAction video={video} submit={submit} compact />
+          <SubmitActions video={video} submit={submit} />
         </div>
       </div>
       {submitError && <p className={`${styles.submitError} ${styles.submitErrorPanel}`}>{submitError}</p>}
